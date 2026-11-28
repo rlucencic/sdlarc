@@ -58,3 +58,8 @@ bool rom_store_load(arc_os_t os, uint8_t *buf, uint32_t *size, const char **name
     *name = s_name;
     return true;
 }
+
+const char *rom_store_source(void)
+{
+    return "the data folder";
+}

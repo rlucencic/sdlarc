@@ -12,3 +12,8 @@
  * 1992)") in *name.
  */
 bool rom_store_load(arc_os_t os, uint8_t *buf, uint32_t *size, const char **name);
+
+/* Where the last one loaded came from: on the Pi always "the data folder"
+ * (the boards: "the flash" or "the SD card")
+ */
+const char *rom_store_source(void);

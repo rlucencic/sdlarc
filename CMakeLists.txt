@@ -20,7 +20,7 @@ endif()
 
 add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../sdlemu" sdlemu)
 
-file(GLOB ARC_SOURCES "${ESP32ARC_DIR}/components/archimedes/*.c")
+file(GLOB ARC_SOURCES CONFIGURE_DEPENDS "${ESP32ARC_DIR}/components/archimedes/*.c")
 add_executable(sdlarc
     src/main.c
     src/settings.c
