@@ -14,8 +14,8 @@
 #include <strings.h>
 #include <time.h>
 #include <pthread.h>
-#include <semaphore.h>
 #include <unistd.h>
+#include <SDL3/SDL_mutex.h>
 #include "emu/log.h"
 #include "emu/console.h"
 #include "emu/emu.h"
@@ -89,18 +89,19 @@ static void load_cmos(void)
  * own (the boards' task on core 0) ----
  *
  * From the start of the frame's display, before the program (flipping
- * between two screen buffers) clears it for the frame after next.
+ * between two screen buffers) clears it for the frame after next. SDL's
+ * semaphore for the notification: macOS hasn't POSIX's unnamed ones
+ * (sem_init() fails there).
  */
 static pthread_t s_copier;
 static bool s_copier_running;
-static sem_t s_copy_wanted;
+static SDL_Semaphore *s_copy_wanted;
 
 static void *copier_thread(void *arg)
 {
     (void)arg;
     for (;;) {
-        while (sem_wait(&s_copy_wanted) != 0) {
-        }
+        SDL_WaitSemaphore(s_copy_wanted);
         arc_copy_picture();
     }
     return NULL;
@@ -108,9 +109,8 @@ static void *copier_thread(void *arg)
 
 static void picture_ready(void)
 {
-    int pending;
-    if (sem_getvalue(&s_copy_wanted, &pending) == 0 && pending == 0) {
-        sem_post(&s_copy_wanted);
+    if (SDL_GetSemaphoreValue(s_copy_wanted) == 0) {
+        SDL_SignalSemaphore(s_copy_wanted);
     }
 }
 
@@ -170,8 +170,10 @@ static bool start(void)
     s_cfg.rom_size = rom_size;
     s_cfg.cmos = s_cmos;
     s_cfg.cmos_changed = cmos_changed;
-    if (!s_copier_running && sem_init(&s_copy_wanted, 0, 0) == 0 &&
-        pthread_create(&s_copier, NULL, copier_thread, NULL) == 0) {
+    if (!s_copier_running && !s_copy_wanted) {
+        s_copy_wanted = SDL_CreateSemaphore(0);
+    }
+    if (!s_copier_running && s_copy_wanted && pthread_create(&s_copier, NULL, copier_thread, NULL) == 0) {
         pthread_detach(s_copier);
         s_copier_running = true;
     }
