@@ -169,7 +169,9 @@ inserted images are remembered across starts. `build/sdlarc --help` lists the op
 (the Windows/⌘ keys too), Ctrl and Shift as themselves on both sides;
 Backspace, Delete, Insert, Home, Page Up and Page Down as themselves; End
 is Copy, Pause is Break, Print and Scroll Lock as themselves; F1-F12 and
-the keypad (Num Lock, /, *, -, +, Enter; the keypad's = is its #).
+the keypad (Num Lock, /, *, -, +, Enter; the keypad's = is its #). A
+gamepad gives keys: the d-pad or the left stick the cursor keys, A and X
+Space, B and Y Return, Start Return, Back Escape.
 
 ## How it works
 
