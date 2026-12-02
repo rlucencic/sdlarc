@@ -30,6 +30,10 @@ target_include_directories(sdlarc PRIVATE
     src
     "${ESP32ARC_DIR}/components/archimedes/include"
     "${ESP32ARC_DIR}/components/archimedes")
+# The ARM2's pipeline: a store over the next two instructions leaves the old
+# ones to run (Elite's protection counts on it); a compare a store, which the
+# boards' build hasn't taken on yet
+target_compile_definitions(sdlarc PRIVATE ARM2_PREFETCH)
 sdlemu_add_cores(sdlarc arm2 diskspace)
 target_link_libraries(sdlarc PRIVATE sdlemu)
 target_compile_options(sdlarc PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-result)

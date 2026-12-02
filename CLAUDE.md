@@ -10,9 +10,10 @@ glue.
 
 | Path | What |
 |---|---|
-| `src/main.c` | The Archimedes as an `emu_machine_t`: esp32arc's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then by hand: RAM and ROM on ARM2 pages by `posix_memalign()`, the picture copier a thread (SDL's semaphore for the task notification: macOS has no unnamed POSIX ones), the console's `C` frame timing in nanoseconds (reported as a 1 GHz clock's cycles), the ROM message, `shutdown()` saves the CMOS RAM and writes the discs back |
+| `src/main.c` | The Archimedes as an `emu_machine_t`: esp32arc's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then by hand: RAM and ROM on ARM2 pages by `posix_memalign()`, the picture copied line by line as the raster passes (the core's `copy_by_line`, in the emulation thread: the boards' copier task on another core caught games drawing during the frame half done, see below), the console's `C` frame timing in nanoseconds (reported as a 1 GHz clock's cycles), the ROM message, `shutdown()` saves the CMOS RAM and writes the discs back |
 | `src/settings.c` | esp32arc's, over `emu/nvs.h` (section `arc`, each model's and OS's CMOS RAM as hex) |
 | `src/rom_store.c` | A file in `~/sdlemu/arc/roms/` (`emu_rom_dir()`) of the OS's ROM size (or up to 16 bytes more: Arthur's images) that holds it (any name) |
+| `CMakeLists.txt` | The core's sources globbed; `ARM2_PREFETCH` (esp32emu's ARM2 keeps the two instructions it has fetched when a store overwrites them, as the chip's pipeline does: Elite's protection) |
 
 Keep `src/main.c` in step with esp32arc's `main/main.c`.
 
@@ -32,5 +33,33 @@ timing.
 
 Checked on the Pi (2026-11-15, headless): the A440 (4 MB) with RISC OS
 3.11 at 100% to its desktop and icon bar (~20 s), RISC OS 2.00 to its
-desktop. Not yet: Arthur, the A3020, discs (none here), the window by hand,
-sound heard, the mouse.
+desktop.
+
+Software (2026-12-02, the Linux PC, windows drawn in software while its
+NVIDIA driver and kernel module disagreed; the user's TOSEC 2012 set, the
+A440 with RISC OS 3.11 and 4 MB). Running a disc's application: F12 (`k
+0c`), `filer_opendir adfs::0.$` (the Filer sees its !System: Draw, Elite
+and Sim City need System: set), Return, F12, `filer_run adfs::0.$.!App`,
+Return. Games to their titles or into play: Lemmings, Oh No! More
+Lemmings, James Pond, Nebulus, Pacmania, Populous, Speedball 2, SWIV, Star
+Fighter 3000, Poizone (its OK box: `P 254 170`), Mad Professor Mariarti,
+EGO: Repton 4, Lander; Elite to its manual word check and Sim City to a
+new city (both on the icon bar first: a click there); the demos Spheres of
+Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
+- **Short and long images**: 814080 (half a cylinder short), 815104 and
+  the like (cut at a sector), 820224 (a sector more): esp32arc's
+  `floppy.c` takes any size up to a track over 800 KB as ADFS D/E now. The
+  Application Suite's disc 2 (820224) has its extra sector inside, not at
+  the end (a bad dump: three of its applications' sprites shifted); the
+  rest of it works.
+- **Poizone's scrolling message in pieces**: the copier thread copied while
+  the program drew on (here the emulation runs a frame in a fraction of a
+  millisecond), and a copy at the display's start still caught the message
+  half drawn (it's written during the frame). Line by line now.
+- **Elite aborted at the slot's end + 4** (&80004 with 4 MB, &7A004 with
+  1 MB): its unpacker stores over the instruction after next and counts on
+  the ARM2 running the old one (prefetched): the new one jumped into
+  zeroed memory. `ARM2_PREFETCH`.
+
+Not yet: Arthur, the A3020, the window by hand on the Pi, sound heard, the
+mouse by hand, multi-disc games.
