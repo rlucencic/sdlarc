@@ -61,5 +61,18 @@ Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
   the ARM2 running the old one (prefetched): the new one jumped into
   zeroed memory. `ARM2_PREFETCH`.
 
+- Multi-disc games: the console's `F <drive> <name>` swaps (0 is :0, 1
+  :1; images on the command line all go into :0, the last one staying):
+  Chuck Rock ("Insert disk 2 & press fire": disc 2 into :0, then Space;
+  swapped too soon, while the intro still read disc 1, the game read the
+  wrong disc and stuck) to its title; Cannon Fodder ("Please insert disk
+  2 in internal drive": :0) to its recruits, briefing and Mission 1 in
+  play; Zool to its code-sheet check.
+- **Chuck Rock's title had 56 lines of noise at the bottom**: its display
+  is 256 lines (VDSR 52, VDER 308) but its border window ends at line 252
+  (VBER), and VIDC blanks the display outside the border's window: the
+  picture now keeps those lines black (esp32arc's `vidc.c`, `top` and
+  `bottom`).
+
 Not yet: Arthur, the A3020, the window by hand on the Pi, sound heard, the
-mouse by hand, multi-disc games.
+mouse by hand, Cannon Fodder's disc 3, Simon the Sorcerer's ten.
