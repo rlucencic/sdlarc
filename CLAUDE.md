@@ -67,7 +67,13 @@ Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
   swapped too soon, while the intro still read disc 1, the game read the
   wrong disc and stuck) to its title; Cannon Fodder ("Please insert disk
   2 in internal drive": :0) to its recruits, briefing and Mission 1 in
-  play; Zool to its code-sheet check. Simon the Sorcerer (ten discs; on
+  play, and from disc 3 (maps 37-72: the moor, interior and second desert
+  sets) Mission 13, "Much Much Moor", in play: the game knows its discs by
+  `Disk2.2/DSK` and `Disk3.3/DSK`, picks disc 3 from map 37 on, and its
+  save (`*/CSG`, on a blank disc: `F 0 +`) starts with the 0-based map,
+  the mission at &18 (map 36, mission 13: "Insert disk 3", then Mission
+  13 phase 1 from disc 3). Its pointer is its own: `m`, 0.75 pixels a
+  count. Zool to its code-sheet check. Simon the Sorcerer (ten discs; on
   the icon bar, a click there) to its manual check: "Click on compass
   point where (a symbol) appears on page n". A click off the points it
   takes leaves the question; two wrong answers and the game exits
@@ -90,5 +96,5 @@ Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
   user's speakers: right.
 
 Not yet: Arthur, the A3020, the window by hand on the Pi, the
-mouse by hand, Cannon Fodder's disc 3, Simon the Sorcerer past its
+mouse by hand, Simon the Sorcerer past its
 manual check (the answers are in its manual).
