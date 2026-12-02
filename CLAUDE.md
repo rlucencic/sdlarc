@@ -67,12 +67,28 @@ Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
   swapped too soon, while the intro still read disc 1, the game read the
   wrong disc and stuck) to its title; Cannon Fodder ("Please insert disk
   2 in internal drive": :0) to its recruits, briefing and Mission 1 in
-  play; Zool to its code-sheet check.
+  play; Zool to its code-sheet check. Simon the Sorcerer (ten discs; on
+  the icon bar, a click there) to its manual check: "Click on compass
+  point where (a symbol) appears on page n". A click off the points it
+  takes leaves the question; two wrong answers and the game exits
+  (`exit()` from its script interpreter: the game's rule, not a fault).
 - **Chuck Rock's title had 56 lines of noise at the bottom**: its display
   is 256 lines (VDSR 52, VDER 308) but its border window ends at line 252
   (VBER), and VIDC blanks the display outside the border's window: the
   picture now keeps those lines black (esp32arc's `vidc.c`, `top` and
   `bottom`).
+- **Sound** (2026-12-02, the Linux PC, the emulator's own PipeWire stream
+  recorded: sdlemu's CLAUDE.md): BASIC's `SOUND 1,-15,89,100` plays
+  434.9 Hz, middle C 258.5 Hz: 20 cents under concert pitch, which is
+  RISC OS 3.11's own tuning (`Sound_Pitch` gives &32D7BB3 for &4000, a
+  32-bit phase step at its 48 us: 258.60 Hz), the emulation within 0.06%
+  of it. Lemmings' level: the game's 62,500 bytes a second (8 channels,
+  SFR 14), stereo, the queue 63 ms, the rate within 0.01%, never dry; its
+  silences fade to 0 (the high pass), not cut. Its menu and levels steer
+  a pointer of the game's own from the mouse's moves: the console's `m`
+  moves it, `P` (worked out from the OS's pointer) doesn't. Heard on the
+  user's speakers: right.
 
-Not yet: Arthur, the A3020, the window by hand on the Pi, sound heard, the
-mouse by hand, Cannon Fodder's disc 3, Simon the Sorcerer's ten.
+Not yet: Arthur, the A3020, the window by hand on the Pi, the
+mouse by hand, Cannon Fodder's disc 3, Simon the Sorcerer past its
+manual check (the answers are in its manual).
