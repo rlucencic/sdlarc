@@ -6,7 +6,7 @@
 # The Archimedes itself is esp32arc's (../esp32arc/components/archimedes,
 # platform independent), the runtime sdlemu's (../sdlemu), the ARM2
 # esp32emu's (../esp32emu): all four cloned side by side.
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(sdlarc C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -36,6 +36,7 @@ target_include_directories(sdlarc PRIVATE
 target_compile_definitions(sdlarc PRIVATE ARM2_PREFETCH)
 sdlemu_add_cores(sdlarc arm2 diskspace)
 target_link_libraries(sdlarc PRIVATE sdlemu)
-target_compile_options(sdlarc PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-result)
+sdlemu_runtime_dlls(sdlarc)
+sdlemu_warnings(sdlarc -Wno-unused-result)
 
 install(TARGETS sdlarc)

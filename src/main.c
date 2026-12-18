@@ -13,7 +13,7 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
-#include <pthread.h>
+#include "emu/thread.h"
 #include <unistd.h>
 #include "emu/log.h"
 #include "emu/console.h"
@@ -41,8 +41,7 @@ static volatile bool s_cmos_dirty;
 
 static void *aligned(size_t size)
 {
-    void *p = NULL;
-    return posix_memalign(&p, ARM2_PAGE_SIZE, size) == 0 ? p : NULL;
+    return SDL_aligned_alloc(ARM2_PAGE_SIZE, size);     /* (never freed) */
 }
 
 static void reserve_memory(void)
@@ -725,7 +724,7 @@ typedef struct {
 /* The boards count the CPU's clock cycles; the Pi nanoseconds, as a 1 GHz
  * clock's cycles
  */
-static pthread_mutex_t s_cycles_lock = PTHREAD_MUTEX_INITIALIZER;
+static emu_mutex_t s_cycles_lock = EMU_MUTEX_INIT;
 static frame_cycles_t s_cycles;
 
 static uint64_t now_ns(void)
@@ -737,10 +736,10 @@ static uint64_t now_ns(void)
 
 static void run_frame(void)
 {
-    pthread_mutex_lock(&s_cycles_lock);
+    emu_mutex_lock(&s_cycles_lock);
     bool measure = s_cycles.running;
     uint32_t id = s_cycles.id, hz = s_cycles.cpu_hz;
-    pthread_mutex_unlock(&s_cycles_lock);
+    emu_mutex_unlock(&s_cycles_lock);
     if (!measure) {
         arc_run_frame();
         return;
@@ -752,7 +751,7 @@ static void run_frame(void)
     uint64_t wall_us = elapsed / 1000;
     arc_status_t status;
     arc_get_status(&status);
-    pthread_mutex_lock(&s_cycles_lock);
+    emu_mutex_lock(&s_cycles_lock);
     if (s_cycles.running && s_cycles.id == id) {
         s_cycles.frames++;
         s_cycles.cycles += cycles;
@@ -765,7 +764,7 @@ static void run_frame(void)
         if (wall_us >= (UINT64_C(1) << 32) * 1000000 / hz) s_cycles.invalid_frames++;
         if (s_cycles.frames == s_cycles.requested) s_cycles.running = false;
     }
-    pthread_mutex_unlock(&s_cycles_lock);
+    emu_mutex_unlock(&s_cycles_lock);
 }
 
 static void cycle_command(const char *arg)
@@ -779,7 +778,7 @@ static void cycle_command(const char *arg)
         return;
     }
     uint32_t hz = 1000000000;      /* nanoseconds */
-    pthread_mutex_lock(&s_cycles_lock);
+    emu_mutex_lock(&s_cycles_lock);
     bool busy = frames && s_cycles.running;
     if (stop) s_cycles.running = false;
     if (frames && !busy) {
@@ -788,7 +787,7 @@ static void cycle_command(const char *arg)
                                     .cpu_hz = hz, .min_cycles = UINT32_MAX };
     }
     frame_cycles_t result = s_cycles;
-    pthread_mutex_unlock(&s_cycles_lock);
+    emu_mutex_unlock(&s_cycles_lock);
     if (busy) {
         emu_console_printf("EMUCYCLES {\"error\":\"busy\"}\n");
         return;
