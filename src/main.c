@@ -602,14 +602,15 @@ static const char *const *choice_names(int i)
 }
 
 /* ---- Discs: two floppy drives, the A3020's and A5000's IDE disc, the
- * A540's SCSI disc (its SCSI card's, SCSI ID 0) ---- */
+ * A540's SCSI disc (SCSI ID 0) and CD-ROM (SCSI ID 4, CDFS) ---- */
 
 #define DRIVE_IDE       ARC_FLOPPIES
 #define DRIVE_SCSI      (ARC_FLOPPIES + 1)
-#define DRIVES          (ARC_FLOPPIES + 2)
+#define DRIVE_CD        (ARC_FLOPPIES + 2)
+#define DRIVES          (ARC_FLOPPIES + 3)
 
-static const char *const extensions[] = { ".adf", ".adl", ".img", ".hdf", NULL };
-static const char *const drive_names[DRIVES] = { ":0", ":1", "IDE disc", "SCSI disc" };
+static const char *const extensions[] = { ".adf", ".adl", ".img", ".hdf", ".iso", NULL };
+static const char *const drive_names[DRIVES] = { ":0", ":1", "IDE disc", "SCSI disc", "CD-ROM" };
 static const disks_size_t sizes[] = {
     { 819200, "800 KB floppy (E)" },
     { 40 * 516096, "20 MB hard disc" },     /* cylinders of 16 heads x 63 sectors */
@@ -617,15 +618,26 @@ static const disks_size_t sizes[] = {
     { 162 * 516096, "80 MB hard disc" },
 };
 
-static bool hd_name(const char *name)
+static bool has_ext(const char *name, const char *ext)
 {
-    size_t n = strlen(name);
-    return n > 4 && !strcasecmp(name + n - 4, ".hdf");
+    size_t n = strlen(name), m = strlen(ext);
+    return n > m && !strcasecmp(name + n - m, ext);
 }
 
 static bool disc_accepts(int drive, const char *name)
 {
-    return (drive == DRIVE_IDE || drive == DRIVE_SCSI) == hd_name(name);
+    if (drive == DRIVE_CD) {
+        return has_ext(name, ".iso");
+    }
+    if (drive == DRIVE_IDE || drive == DRIVE_SCSI) {
+        return has_ext(name, ".hdf");
+    }
+    return !has_ext(name, ".hdf") && !has_ext(name, ".iso");
+}
+
+static bool disc_takes_blank(int drive)
+{
+    return drive != DRIVE_CD;
 }
 
 static uint32_t disc_default_size(int drive)
@@ -641,7 +653,7 @@ static const char *disc_extension_for(uint32_t bytes)
 static bool disc_insert(int drive, const char *path)
 {
     return drive == DRIVE_IDE ? arc_hd_insert(path) : drive == DRIVE_SCSI ? arc_scsi_insert(path) :
-           arc_floppy_insert(drive, path);
+           drive == DRIVE_CD ? arc_cd_insert(path) : arc_floppy_insert(drive, path);
 }
 
 static void disc_eject(int drive)
@@ -650,6 +662,8 @@ static void disc_eject(int drive)
         arc_hd_eject();
     } else if (drive == DRIVE_SCSI) {
         arc_scsi_eject();
+    } else if (drive == DRIVE_CD) {
+        arc_cd_eject();
     } else {
         arc_floppy_eject(drive);
     }
@@ -657,23 +671,27 @@ static void disc_eject(int drive)
 
 static const char *disc_path(int drive)
 {
-    return drive == DRIVE_IDE ? arc_hd_path() : drive == DRIVE_SCSI ? arc_scsi_path() : arc_floppy_path(drive);
+    return drive == DRIVE_IDE ? arc_hd_path() : drive == DRIVE_SCSI ? arc_scsi_path() :
+           drive == DRIVE_CD ? arc_cd_path() : arc_floppy_path(drive);
 }
 
 static bool disc_write_protected(int drive)
 {
-    return drive == DRIVE_IDE || drive == DRIVE_SCSI ? false : arc_floppy_write_protected(drive);
+    return drive == DRIVE_CD ? true : drive == DRIVE_IDE || drive == DRIVE_SCSI ? false :
+           arc_floppy_write_protected(drive);
 }
 
 static bool disc_create(const char *path, uint32_t bytes)
 {
-    return bytes > 2 * 1024 * 1024 ? arc_hd_create(path, bytes) : arc_floppy_create(path, bytes);
+    return bytes > 2 * 1024 * 1024
+               ? arc_hd_create_named(path, bytes, settings.model == ARC_MODEL_A540 ? "SCSIDisc4" : NULL)
+               : arc_floppy_create(path, bytes);
 }
 
 static const disks_config_t disks = {
     .folder = "arc",
     .extensions = extensions,
-    .description = "Disc images (.ADF, .ADL, .IMG; .HDF a hard disc: IDE or SCSI)",
+    .description = "Disc images (.ADF, .ADL, .IMG; .HDF a hard disc: IDE or SCSI; .ISO a CD-ROM)",
     .title = "Discs",
     .button = "Discs",
     .nvs_namespace = "arcfloppy",
@@ -683,13 +701,14 @@ static const disks_config_t disks = {
     .new_extension = ".adf",
     .sizes = sizes,
     .size_count = sizeof(sizes) / sizeof(sizes[0]),
-    .max_upload = 512ull * 1024 * 1024,
+    .max_upload = 700ull * 1024 * 1024,
     .insert = disc_insert,
     .eject = disc_eject,
     .path = disc_path,
     .write_protected = disc_write_protected,
     .create = disc_create,
     .accepts = disc_accepts,
+    .takes_blank = disc_takes_blank,
     .default_size = disc_default_size,
     .extension_for = disc_extension_for,
 };
@@ -908,10 +927,10 @@ static void status_rows(emu_json_t *j)
                                                "the hard disc (.hdf)")
                                     : a540 ? (arc_scsi_fitted() ? "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, "
                                                                   "DOS 720 KB); SCSI: Acorn's SCSI expansion card in "
-                                                                  "podule 0, the hard disc (.hdf) at SCSI ID 0"
+                                                                  "podule 0, hard disc (.hdf) at ID 0, CD-ROM (.iso) at ID 4"
                                                                 : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, "
-                                                                  "DOS 720 KB); no hard disc (no SCSI card ROM, aka31.rom, "
-                                                                  "in the data folder)")
+                                                                  "DOS 720 KB); no hard disc (no SCSI card ROM, aka35.rom "
+                                                                  "or aka31.rom, in the data folder)")
                                            : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, DOS 720 KB); no "
                                              "hard disc");
 }
@@ -957,6 +976,15 @@ static void status(emu_json_t *j, int section)
         arc_disc_space(DRIVE_SCSI, &free_bytes, &size);
         emu_json_drive_space(j, drive_names[DRIVE_SCSI], name, false, active, reads, writes, name ? text : NULL,
                              free_bytes, size);
+    }
+    {
+        const char *name = disks_name(DRIVE_CD);
+        uint32_t reads;
+        bool active;
+        arc_cd_status(&reads, &active);
+        snprintf(text, sizeof(text), "%u MB%s", (unsigned)((arc_cd_size() + (1u << 19)) >> 20),
+                 arc_scsi_fitted() ? "" : " <span class=\"dim\">(the A540's SCSI card)</span>");
+        emu_json_drive_space(j, drive_names[DRIVE_CD], name, true, active, reads, 0, name ? text : NULL, 0, 0);
     }
 }
 

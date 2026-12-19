@@ -113,9 +113,10 @@ const char *rom_store_version(arc_os_t os)
 
 /* Acorn's SCSI expansion card's ROM: a file of 32 or 64 KB with an
  * expansion card header for Acorn's product 2 (SCSI): byte 0 the extended
- * ECId (0), bytes 3-4 the product, 5-6 the manufacturer (0); the AKA31's
- * (the A540's: "SCSI expansion card") before the AKA32's and AKA35's
- * ("CDFS & SCSI Expansion Card")
+ * ECId (0), bytes 3-4 the product, 5-6 the manufacturer (0); a full CDFS &
+ * SCSI ROM (AKA32/AKA35, with both CDFS and Acorn SCSIFS) before the
+ * AKA31 ("SCSI expansion card", SCSIFS only), and any other product 2
+ * image last
  */
 static bool has(const uint8_t *buf, uint32_t n, const char *text)
 {
@@ -157,13 +158,14 @@ bool rom_store_scsi_card(uint8_t *buf, uint32_t *size, const char **name)
         if (!ok) {
             continue;
         }
-        int rank = has(buf, n, "SCSI expansion card") ? 2 : 1;
+        int rank = has(buf, n, "CDFS & SCSI Expansion Card") && has(buf, n, "Acorn SCSIFS") ? 3 :
+                   has(buf, n, "SCSI expansion card") ? 2 : 1;
         if (rank > best_rank) {
             best_rank = rank;
             best_size = n;
             snprintf(best, sizeof(best), "%s", p);
-            snprintf(s_card, sizeof(s_card), "%s", rank == 2 ? "AKA31 SCSI expansion card" :
-                     "AKA32 CDFS & SCSI expansion card");
+            snprintf(s_card, sizeof(s_card), "%s", rank == 3 ? "AKA32/AKA35 CDFS & SCSI expansion card" :
+                     rank == 2 ? "AKA31 SCSI expansion card" : "Acorn SCSI expansion card");
         }
     }
     closedir(dir);
