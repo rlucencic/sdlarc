@@ -34,6 +34,9 @@ target_include_directories(sdlarc PRIVATE
 # ones to run (Elite's protection counts on it); a compare a store, which the
 # boards' build hasn't taken on yet
 target_compile_definitions(sdlarc PRIVATE ARM2_PREFETCH)
+# The ARM3 (the A5000's, the A440's upgrade): its cache and clocks in
+# esp32emu's ARM2 core (the boards' build has none of it)
+target_compile_definitions(sdlarc PRIVATE ARM2_ARM3)
 sdlemu_add_cores(sdlarc arm2 diskspace)
 target_link_libraries(sdlarc PRIVATE sdlemu)
 sdlemu_runtime_dlls(sdlarc)

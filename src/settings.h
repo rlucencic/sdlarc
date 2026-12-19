@@ -7,8 +7,9 @@
 /* Machine settings kept in NVS (namespace "arc") */
 typedef struct {
     uint8_t model;          /* arc_model_t */
-    uint8_t os;             /* arc_os_t (the A3020: RISC OS 3) */
-    uint16_t ram_kb;        /* 512, 1024, 2048, 4096 (the A3020: 2048, 4096) */
+    uint8_t os;             /* arc_os_t (the A3020 and A5000: RISC OS 3) */
+    uint16_t ram_kb;        /* 512, 1024, 2048, 4096 (the A3020 and A5000: 2048, 4096) */
+    uint8_t arm3;           /* the A440 with an ARM3 at 25 MHz (an upgrade's) */
     uint8_t menu_middle;    /* the mouse's Menu button: 0 the right one, 1 the middle one */
 } settings_t;
 

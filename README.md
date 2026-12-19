@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>An Acorn Archimedes in an SDL 3 window on Linux or macOS.</b><br>
-  The A440 (ARM2 at 8 MHz) or the A3020 / A4000 (ARM250 at 12 MHz), MEMC, IOC and VIDC, up to 4 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
+  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A3020 / A4000 (ARM250 at 12 MHz) or the A5000 (ARM3 at 25 MHz with its cache), MEMC, IOC and VIDC, up to 4 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
 </p>
 
 <p align="center">

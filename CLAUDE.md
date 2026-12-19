@@ -14,7 +14,7 @@ glue.
 | `src/settings.c` | esp32arc's, over `emu/nvs.h` (section `arc`, each model's and OS's CMOS RAM as hex) |
 | `src/rom_store.c` | A file in `~/sdlemu/arc/roms/` (`emu_rom_dir()`) of the OS's ROM size (or up to 16 bytes more: Arthur's images) that holds it (any name) |
 | `TODO.md` | The desktop's own list (esp32arc's `TODO.md` is the core's and the board's): the ARM3 models and the A3010 (2026-12-19) |
-| `CMakeLists.txt` | The core's sources globbed; `ARM2_PREFETCH` (esp32emu's ARM2 keeps the two instructions it has fetched when a store overwrites them, as the chip's pipeline does: Elite's protection) |
+| `CMakeLists.txt` | The core's sources globbed; `ARM2_PREFETCH` (esp32emu's ARM2 keeps the two instructions it has fetched when a store overwrites them, as the chip's pipeline does: Elite's protection); `ARM2_ARM3` (the ARM3: the A5000, the A440's upgrade; the boards' build hasn't it) |
 
 Keep `src/main.c` in step with esp32arc's `main/main.c`.
 
@@ -95,6 +95,15 @@ Chaos and RiscDream; Draw and Speech! on the icon bar. What they needed:
   a pointer of the game's own from the mouse's moves: the console's `m`
   moves it, `P` (worked out from the OS's pointer) doesn't. Heard on the
   user's speakers: right.
+
+The A5000 and the A440's ARM3 (2026-12-19, TODO 1; esp32arc's CLAUDE.md,
+"The ARM3"): the Model row's third button, a CPU row (the A440: ARM2 or
+ARM3 at 25 MHz; the others their own), its CMOS apart (`cmos6`), the CPU
+card's line with the cache's state and its hits. On the Pi 5 (headless)
+the A5000 runs at 100%, the emulation's thread 6% of a core at the RISC OS
+3.11 desktop, 17% in a BASIC loop (10.6 million instructions a second);
+the Mac 7% at the desktop. sdlemu's smoke test has it (`a5000`, the IDE
+disc from smoke.conf's `arc-hd`).
 
 Not yet: Arthur, the A3020, the window by hand on the Pi, the
 mouse by hand, Simon the Sorcerer past its

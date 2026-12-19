@@ -147,6 +147,7 @@ static bool start(void)
     }
     load_cmos();
     s_cfg.model = settings.model;
+    s_cfg.arm3 = settings.model == ARC_MODEL_A5000 || (settings.model == ARC_MODEL_A440 && settings.arm3);
     s_cfg.ram_size = settings.ram_kb * 1024u;
     s_cfg.rom = s_rom_copy;
     s_cfg.rom_size = rom_size;
@@ -163,7 +164,8 @@ static bool start(void)
         emu_set_message("The Archimedes could not be set up: see the log.");
         return false;
     }
-    EMU_LOGI(TAG, "%s, %s, %u KB", settings.model == ARC_MODEL_A3020 ? "A3020" : "A440", s_rom_name,
+    EMU_LOGI(TAG, "%s%s, %s, %u KB", settings.model == ARC_MODEL_A5000 ? "A5000" :
+             settings.model == ARC_MODEL_A3020 ? "A3020" : "A440", s_cfg.arm3 ? " with an ARM3" : "", s_rom_name,
              (unsigned)settings.ram_kb);
     return true;
 }
@@ -316,9 +318,13 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_MENU, CHOICES };
+enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_CPU, CHOICE_MENU, CHOICES };
 
-static const char *const model_names[] = { "A440\nARM2, 8 MHz", "A3020 / A4000\nARM250, 12 MHz", "" };
+static const char *const model_names[] = { "A440\nARM2, 8 MHz", "A3020 / A4000\nARM250, 12 MHz",
+                                           "A5000\nARM3, 25 MHz", "" };
+static const char *const cpu_names_a440[] = { "ARM2\n8 MHz", "ARM3\n25 MHz (an upgrade)", "" };
+static const char *const cpu_names_a3020[] = { "ARM250\n12 MHz", "" };
+static const char *const cpu_names_a5000[] = { "ARM3\n25 MHz, its cache", "" };
 static const char *const os_names_a3020[] = { "RISC OS 3.11", "" };
 static const uint16_t ram_sizes_a440[] = { 512, 1024, 2048, 4096 };
 static const char *const ram_names_a440[] = { "512 KB", "1 MB", "2 MB", "4 MB", "" };
@@ -326,9 +332,10 @@ static const uint16_t ram_sizes_a3020[] = { 2048, 4096 };
 static const char *const ram_names_a3020[] = { "2 MB", "4 MB", "" };
 static const char *const menu_names[] = { "Right", "Middle", "" };
 
+/* The A3020's and A5000's: RISC OS 3 with 2 or 4 MB */
 static bool a3020(void)
 {
-    return settings.model == ARC_MODEL_A3020;
+    return settings.model != ARC_MODEL_A440;
 }
 
 static int model_get(void)
@@ -336,12 +343,12 @@ static int model_get(void)
     return settings.model;
 }
 
-/* The A3020 runs RISC OS 3 with 2 or 4 MB */
+/* The A3020 and A5000 run RISC OS 3 with 2 or 4 MB */
 static void model_set(int i)
 {
-    if (i == ARC_MODEL_A440 || i == ARC_MODEL_A3020) {
+    if (i == ARC_MODEL_A440 || i == ARC_MODEL_A3020 || i == ARC_MODEL_A5000) {
         settings.model = i;
-        if (i == ARC_MODEL_A3020) {
+        if (i != ARC_MODEL_A440) {
             settings.os = ARC_OS_RISCOS3;
             if (settings.ram_kb < 2048) {
                 settings.ram_kb = 2048;
@@ -394,6 +401,20 @@ static void ram_set(int i)
     }
 }
 
+/* The CPU: the A440's ARM2 or an ARM3; the others' their own */
+static int cpu_get(void)
+{
+    return settings.model == ARC_MODEL_A440 ? settings.arm3 : 0;
+}
+
+static void cpu_set(int i)
+{
+    if (settings.model == ARC_MODEL_A440 && (i == 0 || i == 1)) {
+        settings.arm3 = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static int menu_get(void)
 {
     return settings.menu_middle;
@@ -411,12 +432,17 @@ static const emu_choice_t choices[CHOICES] = {
     { "Model", model_names, model_get, model_set, false },
     { "System", os_names, os_get, os_set, false },
     { "Memory", ram_names_a440, ram_get, ram_set, false },
+    { "CPU", cpu_names_a440, cpu_get, cpu_set, false },
     { "Menu button", menu_names, menu_get, menu_set, true },
 };
 
-/* The System and Memory rows follow the model */
+/* The System, Memory and CPU rows follow the model */
 static const char *const *choice_names(int i)
 {
+    if (i == CHOICE_CPU) {
+        return settings.model == ARC_MODEL_A5000 ? cpu_names_a5000 :
+               settings.model == ARC_MODEL_A3020 ? cpu_names_a3020 : cpu_names_a440;
+    }
     if (i == CHOICE_OS) {
         return a3020() ? os_names_a3020 : os_names;
     }
@@ -575,20 +601,32 @@ static void status_rows(emu_json_t *j)
     arc_get_status(&s);
     arc_chips_t c;
     arc_get_chips(&c);
-    bool arm250 = s_cfg.model == ARC_MODEL_A3020;
+    bool arm250 = s_cfg.model != ARC_MODEL_A440;     /* (the A3020's and A5000's I/O: the 82C711, the IOEB) */
+    bool a5000 = s_cfg.model == ARC_MODEL_A5000;
     char ram[16];
     if (s_cfg.ram_size >= 1024 * 1024) {
         snprintf(ram, sizeof(ram), "%u MB", (unsigned)(s_cfg.ram_size >> 20));
     } else {
         snprintf(ram, sizeof(ram), "%u KB", (unsigned)(s_cfg.ram_size >> 10));
     }
-    snprintf(text, sizeof(text), arm250 ? "Acorn A3020 / A4000: the ARM250 (ARM2, MEMC, VIDC and IOC in one), %s "
-                                          "RAM, the 82C711, the IOEB"
-                                        : "Acorn Archimedes A440: ARM2, %s RAM, MEMC1a, VIDC1a, IOC, WD1772", ram);
+    snprintf(text, sizeof(text), a5000 ? "Acorn A5000: ARM3, %s RAM, MEMC1a, VIDC1a, IOC, the 82C710, the IOEB" :
+             arm250 ? "Acorn A3020 / A4000: the ARM250 (ARM2, MEMC, VIDC and IOC in one), %s RAM, the 82C711, the IOEB"
+                    : s_cfg.arm3 ? "Acorn Archimedes A440 with an ARM3: %s RAM, MEMC1a, VIDC1a, IOC, WD1772"
+                                 : "Acorn Archimedes A440: ARM2, %s RAM, MEMC1a, VIDC1a, IOC, WD1772", ram);
     emu_json_row(j, "System", text);
     static const char *const cpu_modes[4] = { "USR", "FIQ", "IRQ", "SVC" };
-    snprintf(text, sizeof(text), "%s at %d MHz: %.2f million instructions a second; %s mode now",
-             arm250 ? "ARM250" : "ARM2", arm250 ? 12 : 8, s.insns * (double)ARC_FRAME_HZ / 1e6, cpu_modes[s.psr & 3]);
+    if (s_cfg.arm3) {
+        arc_arm3_t a3;
+        arc_get_arm3(&a3);
+        snprintf(text, sizeof(text), "ARM3 at 25 MHz, the memory at %d MHz: %.2f million instructions a second; "
+                 "%s mode now; its cache %s <span class=\"dim\">(%.1f%% of its reads hit)</span>",
+                 a5000 ? 12 : 8, s.insns * (double)ARC_FRAME_HZ / 1e6, cpu_modes[s.psr & 3],
+                 a3.cache_on ? "on" : "off", a3.hit_percent);
+    } else {
+        snprintf(text, sizeof(text), "%s at %d MHz: %.2f million instructions a second; %s mode now",
+                 arm250 ? "ARM250" : "ARM2", arm250 ? 12 : 8, s.insns * (double)ARC_FRAME_HZ / 1e6,
+                 cpu_modes[s.psr & 3]);
+    }
     emu_json_row(j, "CPU", text);
 
     snprintf(text, sizeof(text), "%s, %u %s from %s at &amp;3800000 (%d ns access)%s", s_rom_name ? s_rom_name : "-",
@@ -599,7 +637,7 @@ static void status_rows(emu_json_t *j)
 
     /* Memory: MEMC's pages, its DMA */
     snprintf(text, sizeof(text), "%s: %d pages of %d KB, %d mapped; OS mode %s; DMA: video %s, sound %s",
-             arm250 ? "MEMC" : "MEMC1a", c.pages, c.page_kb, c.mapped, c.os_mode ? "on" : "off",
+             arm250 && !a5000 ? "MEMC" : "MEMC1a", c.pages, c.page_kb, c.mapped, c.os_mode ? "on" : "off",
              c.video_dma ? "on" : "off", c.sound_dma ? "on" : "off");
     emu_json_row(j, "Memory", text);
     if (settings.os != ARC_OS_ARTHUR && s_cfg.ram_size) {
@@ -676,8 +714,10 @@ static void status_rows(emu_json_t *j)
     }
     emu_json_row(j, "Interrupts", text);
 
-    emu_json_row(j, "Discs", arm250 ? "The 82C711: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); IDE: "
-                                      "the hard disc (.hdf)"
+    emu_json_row(j, "Discs", arm250 ? (a5000 ? "The 82C710: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); "
+                                               "IDE: the hard disc (.hdf)"
+                                             : "The 82C711: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); IDE: "
+                                               "the hard disc (.hdf)")
                                     : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, DOS 720 KB); no hard "
                                       "disc");
 }
@@ -705,7 +745,7 @@ static void status(emu_json_t *j, int section)
         bool active;
         arc_hd_status(&reads, &writes, &active);
         snprintf(text, sizeof(text), "%u MB%s", (unsigned)(arc_hd_size() >> 20),
-                 s_cfg.model == ARC_MODEL_A3020 ? "" : " <span class=\"dim\">(the A3020's)</span>");
+                 s_cfg.model != ARC_MODEL_A440 ? "" : " <span class=\"dim\">(the A3020's and A5000's)</span>");
         uint64_t free_bytes = 0, size = 0;
         arc_disc_space(DRIVE_IDE, &free_bytes, &size);
         emu_json_drive_space(j, drive_names[DRIVE_IDE], name, false, active, reads, writes, name ? text : NULL,
@@ -883,7 +923,7 @@ static bool console_command(const char *line)
     case 'R': {
         int os = 0, kb = 0, model = 0;
         int n = sscanf(line + 1, "%d %d %d", &os, &kb, &model);
-        if (n >= 2 && os >= ARC_OS_ARTHUR && os <= ARC_OS_RISCOS3 && model >= 0 && model <= ARC_MODEL_A3020 &&
+        if (n >= 2 && os >= ARC_OS_ARTHUR && os <= ARC_OS_RISCOS3 && model >= 0 && model <= ARC_MODEL_A5000 &&
             (model == ARC_MODEL_A440 || (os == ARC_OS_RISCOS3 && kb >= 2048))) {
             for (int i = 0; i < 4; i++) {
                 if (ram_sizes_a440[i] == kb) {

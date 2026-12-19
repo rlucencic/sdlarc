@@ -33,3 +33,14 @@ the IOEB, RISC OS 3.11, an IDE hard disc), the same machines as on the Tab5.
    - **Checks**: RISC OS 3.11 to the desktop on each, the cache off and on
      (`*Cache Off` / `On`, RISC OS's ARM3 support), games and demos that
      want an ARM3 against the A440's speed.
+   - Done 2026-12-19 (CLAUDE.md, esp32arc's CLAUDE.md "The ARM3"): the
+     ARM3 in esp32emu's ARM2 core behind `ARM2_ARM3` (coprocessor 15, its
+     cache's tags, its two clocks), the A440's upgrade (the CPU row) and
+     the A5000 (the Model row; 2 or 4 MB). RISC OS 3.11 turns the cache on
+     (`*Cache`: "Cache on"; Off gives the A3020's speed to the tick); RISC
+     OS 2.00 and Arthur run with it off. Dhrystone against !SICK's on real
+     machines: the A5000 4.27 times the A440 (real 4.82), the A440's ARM3
+     3.41 (real 3.66). On the Pi 5 the A5000 at 100%, 6-17% of a core; the
+     nightly smoke test has it. Left: the A540 (26 MHz, more MEMCs for 8
+     and 16 MB, SCSI), the A3010, the A5000's 8 MB, games and demos that
+     want an ARM3, the remaining 7-11% against the real ratios.

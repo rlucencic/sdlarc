@@ -15,6 +15,7 @@ void settings_load(void)
     settings.os = ARC_OS_RISCOS3;
     settings.ram_kb = 4096;
     settings.menu_middle = 0;
+    settings.arm3 = 0;
 
     nvs_handle_t h;
     if (nvs_open(NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
@@ -22,7 +23,7 @@ void settings_load(void)
     }
     uint8_t u8;
     uint16_t u16;
-    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_A3020) {
+    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_A5000) {
         settings.model = u8;
     }
     if (nvs_get_u8(h, "os", &u8) == ESP_OK && u8 <= ARC_OS_RISCOS3) {
@@ -35,9 +36,12 @@ void settings_load(void)
     if (nvs_get_u8(h, "menu", &u8) == ESP_OK && u8 <= 1) {
         settings.menu_middle = u8;
     }
+    if (nvs_get_u8(h, "arm3", &u8) == ESP_OK && u8 <= 1) {
+        settings.arm3 = u8;
+    }
     nvs_close(h);
-    if (settings.model == ARC_MODEL_A3020) {
-        settings.os = ARC_OS_RISCOS3;   /* the A3020 needs RISC OS 3 and 2 MB */
+    if (settings.model != ARC_MODEL_A440) {
+        settings.os = ARC_OS_RISCOS3;   /* the A3020 and A5000 need RISC OS 3 and 2 MB */
         if (settings.ram_kb < 2048) {
             settings.ram_kb = 2048;
         }
@@ -55,14 +59,15 @@ void settings_save(void)
     nvs_set_u8(h, "os", settings.os);
     nvs_set_u16(h, "ram_kb", settings.ram_kb);
     nvs_set_u8(h, "menu", settings.menu_middle);
+    nvs_set_u8(h, "arm3", settings.arm3);
     nvs_commit(h);
     nvs_close(h);
 }
 
-/* cmos0-2 the A440's OSes, cmos5 the A3020's RISC OS 3 */
+/* cmos0-2 the A440's OSes, cmos5 the A3020's RISC OS 3, cmos6 the A5000's */
 static void cmos_key(arc_model_t model, arc_os_t os, char *key, size_t len)
 {
-    snprintf(key, len, "cmos%d", (int)os + (model == ARC_MODEL_A3020 ? 3 : 0));
+    snprintf(key, len, "cmos%d", (int)os + (model == ARC_MODEL_A3020 ? 3 : model == ARC_MODEL_A5000 ? 4 : 0));
 }
 
 bool settings_load_cmos(arc_model_t model, arc_os_t os, uint8_t *cmos)
