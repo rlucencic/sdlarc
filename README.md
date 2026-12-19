@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>An Acorn Archimedes in an SDL 3 window on Linux or macOS.</b><br>
-  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A3010 (ARM250 at 12 MHz, two joystick ports), the A3020 / A4000 (ARM250 at 12 MHz) or the A5000 (ARM3 at 25 MHz with its cache), MEMC, IOC and VIDC, up to 4 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
+  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A540 (ARM3 at 26 MHz), the A5000 (ARM3 at 25 MHz with its cache), the A3010 (ARM250 at 12 MHz, two joystick ports) or the A3020 / A4000 (ARM250 at 12 MHz), MEMC, IOC and VIDC, up to 16 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
 </p>
 
 <p align="center">
@@ -80,6 +80,13 @@ It belongs to the SDL desktop family of the ESP32 emulators:
 - **A3010**: the A3020 without the hard disc, 1 MB and up, a TV's desktop
   (640×256 at 50 Hz), and its two joystick ports on the IOEB: gamepads
   are its joysticks, which RISC OS 3.11's own Joystick module reads
+- **ARM3**: the A440's 25 MHz upgrade, the A5000 (25 MHz, the A3020's
+  I/O) and the A540 (26 MHz, the A440's I/O), with the ARM3's 4 KB cache,
+  which RISC OS 3.11 turns on
+- **More than 4 MB**: a MEMC1a for each 4 MB, as the A540 has them (8 or
+  16 MB) and second-MEMC upgrades gave the A440 and A5000 (8 MB), with
+  RISC OS 3.11 (RISC OS 2.00 refuses more than 4 MB; the A540's SCSI card
+  isn't emulated)
 - **Arthur 1.20, RISC OS 2.00 or RISC OS 3.11**, chosen on the setup screen.
   Each keeps its own CMOS RAM; a first start begins from the OS's own
   defaults with two floppy drives configured, straight into the desktop.

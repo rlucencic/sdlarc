@@ -8,8 +8,9 @@ core's and the board's lists. This one is the desktop's.
 Where it stands (2026-12-19): the A440 (ARM2 at 8 MHz, Arthur 1.20, RISC OS
 2.00 or 3.11) and the A3020 / A4000 (ARM250 at 12 MHz with SWP, the 82C711,
 the IOEB, RISC OS 3.11, an IDE hard disc), the same machines as on the Tab5;
-and the desktop's own (item 1): the A440's ARM3 upgrade, the A5000 and the
-A3010.
+and the desktop's own (item 1): the A440's ARM3 upgrade, the A540, the
+A5000 and the A3010 (the later models stay off the board: the user's
+call), up to 16 MB.
 
 1. **The later models: ARM3 and the rest of the ARM250's** (the user's
    request, 2026-12-19). Desktop first, as sdltt's TT and Falcon and
@@ -47,6 +48,12 @@ A3010.
      without the hard disc, 1 MB and up, its two joystick ports on the
      IOEB (gamepads; RISC OS 3.11's Joystick module reads them), a TV's
      monitor lead (the desktop at 640 x 256, 50 Hz), the smoke test's
-     `a3010`. Left: the A540 (26 MHz, more MEMCs for 8 and 16 MB, SCSI),
-     the A5000's 8 MB, games and demos that want an ARM3 or the A3010's
-     joysticks, the remaining 7-11% against the real ratios.
+     `a3010`. And the A540 (2026-12-19): an ARM3 at 26 MHz with the
+     memory at 12 MHz, a MEMC for each 4 MB (4, 8 or 16 MB; a second MEMC's
+     8 MB on the A440 and A5000 too), RISC OS 3.11 above 4 MB, Dhrystone
+     within 5% of the real one's ratio, the smoke test's `a540`. Left: the
+     A540's SCSI (Acorn's AKA31/AKA32 podule: a WD33C93A, a uPD71071 DMA
+     controller and SCSIFS in the podule's own ROM, which needs an image of
+     that ROM; esp32emu has a SCSI target and esp32sgi a WD33C93A),
+     games and demos that want an ARM3 or the A3010's joysticks, the
+     remaining 5-11% against the real ratios.

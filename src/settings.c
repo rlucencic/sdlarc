@@ -23,14 +23,14 @@ void settings_load(void)
     }
     uint8_t u8;
     uint16_t u16;
-    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_A3010) {
+    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_A540) {
         settings.model = u8;
     }
     if (nvs_get_u8(h, "os", &u8) == ESP_OK && u8 <= ARC_OS_RISCOS3) {
         settings.os = u8;
     }
     if (nvs_get_u16(h, "ram_kb", &u16) == ESP_OK &&
-        (u16 == 512 || u16 == 1024 || u16 == 2048 || u16 == 4096)) {
+        (u16 == 512 || u16 == 1024 || u16 == 2048 || u16 == 4096 || u16 == 8192 || u16 == 16384)) {
         settings.ram_kb = u16;
     }
     if (nvs_get_u8(h, "menu", &u8) == ESP_OK && u8 <= 1) {
@@ -40,17 +40,33 @@ void settings_load(void)
         settings.arm3 = u8;
     }
     nvs_close(h);
-    if (settings.model != ARC_MODEL_A440) {
+    if (settings_riscos3_only(settings.model)) {
         settings.os = ARC_OS_RISCOS3;   /* the others need RISC OS 3, and their least memory */
     }
     if (settings.ram_kb < settings_min_kb(settings.model)) {
         settings.ram_kb = settings_min_kb(settings.model);
     }
+    if (settings.ram_kb > settings_max_kb(settings.model)) {
+        settings.ram_kb = settings_max_kb(settings.model);
+    }
+    if (settings.ram_kb > 4096) {
+        settings.os = ARC_OS_RISCOS3;   /* a second MEMC and more (Arthur and RISC OS 2.00 take 4) */
+    }
 }
 
 uint16_t settings_min_kb(arc_model_t model)
 {
-    return model == ARC_MODEL_A440 ? 512 : model == ARC_MODEL_A3010 ? 1024 : 2048;
+    return model == ARC_MODEL_A440 ? 512 : model == ARC_MODEL_A3010 ? 1024 : model == ARC_MODEL_A540 ? 4096 : 2048;
+}
+
+uint16_t settings_max_kb(arc_model_t model)
+{
+    return model == ARC_MODEL_A540 ? 16384 : model == ARC_MODEL_A440 || model == ARC_MODEL_A5000 ? 8192 : 4096;
+}
+
+bool settings_riscos3_only(arc_model_t model)
+{
+    return model != ARC_MODEL_A440 && model != ARC_MODEL_A540;
 }
 
 void settings_save(void)
@@ -70,12 +86,12 @@ void settings_save(void)
 }
 
 /* cmos0-2 the A440's OSes, cmos5 the A3020's RISC OS 3, cmos6 the A5000's,
- * cmos7 the A3010's
+ * cmos7 the A3010's, cmos8-10 the A540's OSes
  */
 static void cmos_key(arc_model_t model, arc_os_t os, char *key, size_t len)
 {
     snprintf(key, len, "cmos%d", (int)os + (model == ARC_MODEL_A3020 ? 3 : model == ARC_MODEL_A5000 ? 4 :
-                                            model == ARC_MODEL_A3010 ? 5 : 0));
+                                            model == ARC_MODEL_A3010 ? 5 : model == ARC_MODEL_A540 ? 8 : 0));
 }
 
 bool settings_load_cmos(arc_model_t model, arc_os_t os, uint8_t *cmos)

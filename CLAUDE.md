@@ -122,6 +122,19 @@ disc). Its desktop starts as on a TV (640 x 256, 50 Hz; the A3020 and
 A5000 keep their VGA monitor's 640 x 480): the IOEB's monitor ID,
 esp32arc's lessons.
 
+The A540 and more than 4 MB (2026-12-19, TODO 1; esp32arc's CLAUDE.md,
+"The ARM3"): the Model row in the order the machines came out (A440,
+A540, A5000, A3010, A3020 / A4000), the A540's System row all three OSes
+and Memory 4, 8 or 16 MB, the A440 up to 8 MB and the A5000 2, 4 or 8 MB
+(a second MEMC); more than 4 MB only with RISC OS 3.11 (`os_set()` drops
+the memory to 4 MB for Arthur or RISC OS 2.00, `ram_set()` picks RISC OS
+3.11 above it: RISC OS 2.00's Wimp says "Too many pages in this
+machine"); `RAM_MAX` 16 MB; the A540's CMOS `cmos8`-`10`; the card's
+Memory row names the MEMCs ("Four MEMC1a"). On the Mac the 16 MB A540 at
+100%, 13% of a core at BASIC's prompt. sdlemu's smoke test has it (`a540`:
+16 MB, RISC OS 3.11's page count). Desktop only, as every later model (the
+user's call).
+
 Not yet: Arthur, the A3020, the window by hand on the Pi, the
 mouse by hand, Simon the Sorcerer past its
 manual check (the answers are in its manual).
