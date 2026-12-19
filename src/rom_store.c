@@ -153,7 +153,7 @@ bool rom_store_scsi_card(uint8_t *buf, uint32_t *size, const char **name)
         }
         uint32_t n = (uint32_t)st.st_size;
         bool ok = fread(buf, 1, n, f) == n && buf[0] == 0x00 && buf[3] == 0x02 && buf[4] == 0x00 && buf[5] == 0x00 &&
-                  buf[6] == 0x00;
+                  buf[6] == 0x00 && (n < 4096 || memcmp(buf, buf + 2048, 2048) != 0);
         fclose(f);
         if (!ok) {
             continue;

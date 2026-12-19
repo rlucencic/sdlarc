@@ -152,6 +152,17 @@ more than 4 MB with RISC OS 3 or 2.01 and up (`os_takes_memcs()`, and
 A540 and the 8 MB A440, its cache on. Checked on the Mac: the A540 with
 `aka31.rom`, a new blank SCSI disc (`F 3 +`), `*CDir` and `*Cat` on it.
 
-Not yet: Arthur, the A3020, the window by hand on the Pi, the
-mouse by hand, Simon the Sorcerer past its
-manual check (the answers are in its manual).
+Checked on the Mac (2026-12-19): Arthur 1.20 (A440 4 MB) to its blue
+desktop; A3020 (RISC OS 3.11, 4 MB) with `BLANK0002.hdf` (`IDEDisc4`,
+`*Cat :4`) and `RO3Apps1.adf`; A540 (RISC OS 3.11, 16 MB) with `aka35.rom`
+(auto-selected over `aka31.rom` and rejecting the duplicated-page
+`aka32.rom` dump), `SCSIDisc4` blank SCSI disc, and CDFS CD-ROM at SCSI
+ID 4 (`*Devices`, `*CDFS`, `*Type` from an ISO-9660 image). Also fixed
+two desktop UX bugs in `esp32arc`: brief clicks/taps falling between
+RISC OS's 100 Hz ticks during `sdlarc`'s frame sleep (`MIN_HOLD` 25 ms in
+`keyboard.c`), and empty IDE `:4` stalling ADFS for several seconds at
+boot/click (`ide.c` now aborts immediately when no `.hdf` is inserted).
+
+Not yet: the window and mouse by hand on the Pi, ARM3 / A3010 game/demo
+checks, Simon the Sorcerer past its manual check (the answers are in its
+manual).
