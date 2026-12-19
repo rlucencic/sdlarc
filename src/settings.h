@@ -21,8 +21,9 @@ void settings_save(void);
 /* A model's least and most memory: the A440 512 KB, the A3010 1 MB, the
  * A540 4 MB, the others 2 MB; the A540 up to 16 MB (a MEMC each 4 MB), the
  * A440 and A5000 8 MB (a second MEMC: Simtec's, Atomwide's, IFEL's cards),
- * the ARM250 machines 4 MB. More than 4 MB needs RISC OS 3 (RISC OS 2.00's
- * Wimp says "Too many pages in this machine", Arthur uses 4)
+ * the ARM250 machines 4 MB. More than 4 MB needs RISC OS 3 or 2.01 (main.c's
+ * os_takes_memcs(): RISC OS 2.00's Wimp says "Too many pages in this
+ * machine", Arthur uses 4)
  */
 uint16_t settings_min_kb(arc_model_t model);
 uint16_t settings_max_kb(arc_model_t model);

@@ -37,7 +37,10 @@ target_compile_definitions(sdlarc PRIVATE ARM2_PREFETCH)
 # The ARM3 (the A5000's, the A440's upgrade): its cache and clocks in
 # esp32emu's ARM2 core (the boards' build has none of it)
 target_compile_definitions(sdlarc PRIVATE ARM2_ARM3)
-sdlemu_add_cores(sdlarc arm2 diskspace)
+# Acorn's SCSI expansion card in podule slot 0 (the A540's hard disc; the
+# boards' build has no podules): esp32emu's WD33C93A and SCSI disc
+target_compile_definitions(sdlarc PRIVATE ARC_PODULES)
+sdlemu_add_cores(sdlarc arm2 diskspace scsi wd33c93)
 target_link_libraries(sdlarc PRIVATE sdlemu)
 sdlemu_runtime_dlls(sdlarc)
 sdlemu_warnings(sdlarc -Wno-unused-result)

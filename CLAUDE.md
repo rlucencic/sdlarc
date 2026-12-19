@@ -135,6 +135,23 @@ Memory row names the MEMCs ("Four MEMC1a"). On the Mac the 16 MB A540 at
 16 MB, RISC OS 3.11's page count). Desktop only, as every later model (the
 user's call).
 
+The A540's SCSI disc and RISC OS 2.01 (2026-12-19, the user's ROMs from
+arcarc.nl; esp32arc's CLAUDE.md, "The A540's SCSI card"): `ARC_PODULES`
+and esp32emu's `scsi` and `wd33c93` in CMakeLists.txt; `rom_store.c`
+finds the card's ROM by its expansion card header (Acorn's product 2,
+the AKA31's first: `rom_store_scsi_card()`) and fits it to the A540 when
+there; the drives are four (`DRIVE_SCSI`: the card's disc, an `.hdf`, a
+blank from the same sizes); the Discs row says whether the card is there.
+OS ROMs: the data folder's newest of each OS (`rom_store.c`'s `rank()`:
+RISC OS 2.01 over 2.00, 3.11 over 3.10, the German 3.19 only alone: the
+folder's order no longer decides), the System row's buttons "RISC OS 2"
+over the version found ("2.01 (05 Jul 1990)", or "no ROM":
+`rom_store_version()`, looked for once), `--choice "System=RISC OS 2"`;
+more than 4 MB with RISC OS 3 or 2.01 and up (`os_takes_memcs()`, and
+`start()` gives 4 MB to an OS that can't). RISC OS 2.01 runs the 16 MB
+A540 and the 8 MB A440, its cache on. Checked on the Mac: the A540 with
+`aka31.rom`, a new blank SCSI disc (`F 3 +`), `*CDir` and `*Cat` on it.
+
 Not yet: Arthur, the A3020, the window by hand on the Pi, the
 mouse by hand, Simon the Sorcerer past its
 manual check (the answers are in its manual).

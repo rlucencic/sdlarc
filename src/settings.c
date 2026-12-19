@@ -49,9 +49,6 @@ void settings_load(void)
     if (settings.ram_kb > settings_max_kb(settings.model)) {
         settings.ram_kb = settings_max_kb(settings.model);
     }
-    if (settings.ram_kb > 4096) {
-        settings.os = ARC_OS_RISCOS3;   /* a second MEMC and more (Arthur and RISC OS 2.00 take 4) */
-    }
 }
 
 uint16_t settings_min_kb(arc_model_t model)

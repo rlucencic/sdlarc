@@ -28,6 +28,8 @@ static const char *TAG = "main";
 static arc_config_t s_cfg;
 static uint8_t *s_rom_copy;
 static const char *s_rom_name;
+static uint8_t s_scsi_rom[65536];       /* the A540's SCSI card's ROM */
+static const char *s_scsi_name;
 static uint8_t s_cmos[ARC_CMOS_SIZE];
 static int s_cmos_model = -1, s_cmos_os = -1;   /* whose CMOS RAM s_cmos holds */
 static volatile bool s_cmos_dirty;
@@ -103,6 +105,7 @@ static void flush(void *arg)
     (void)arg;
     arc_floppy_flush();
     arc_hd_flush();
+    arc_scsi_flush();
 }
 
 static void shutdown(void)
@@ -110,13 +113,14 @@ static void shutdown(void)
     save_cmos();
     arc_floppy_flush();
     arc_hd_flush();
+    arc_scsi_flush();
 }
 
 static void every_second(void)
 {
     save_cmos();
     static int dirty_for;
-    if (arc_floppy_dirty() || arc_hd_dirty()) {
+    if (arc_floppy_dirty() || arc_hd_dirty() || arc_scsi_dirty()) {
         if (++dirty_for >= 2) {
             emu_paused(flush, NULL);
             dirty_for = 0;
@@ -128,7 +132,9 @@ static void every_second(void)
 
 /* ---- Starting ---- */
 
-static const char *const os_names[] = { "Arthur 1.20", "RISC OS 2.00", "RISC OS 3.11", "" };
+static const char *const os_names[] = { "Arthur", "RISC OS 2", "RISC OS 3", "" };
+
+static bool os_takes_memcs(int os);
 
 static bool start(void)
 {
@@ -150,12 +156,25 @@ static bool start(void)
     s_cfg.arm3 = settings.model == ARC_MODEL_A5000 || settings.model == ARC_MODEL_A540 ||
                  (settings.model == ARC_MODEL_A440 && settings.arm3);
     s_cfg.ram_size = settings.ram_kb * 1024u;
+    if (s_cfg.ram_size > 4u * 1024 * 1024 && !os_takes_memcs(settings.os)) {
+        s_cfg.ram_size = 4u * 1024 * 1024;  /* (settings from before the ROM went) */
+        EMU_LOGW(TAG, "%s takes 4 MB at most", os_names[settings.os]);
+    }
     s_cfg.rom = s_rom_copy;
     s_cfg.rom_size = rom_size;
     s_cfg.cmos = s_cmos;
     s_cfg.cmos_changed = cmos_changed;
     s_cfg.picture_ready = NULL;
     s_cfg.copy_by_line = true;      /* see The picture */
+    /* the A540's SCSI card, when its ROM is in the data folder */
+    uint32_t scsi_size = 0;
+    s_scsi_name = NULL;
+    s_cfg.scsi_rom = NULL;
+    s_cfg.scsi_rom_size = 0;
+    if (settings.model == ARC_MODEL_A540 && rom_store_scsi_card(s_scsi_rom, &scsi_size, &s_scsi_name)) {
+        s_cfg.scsi_rom = s_scsi_rom;
+        s_cfg.scsi_rom_size = scsi_size;
+    }
     /* the year for RISC OS's own two bytes, once the clock was set */
     time_t now = time(NULL);
     struct tm tm;
@@ -170,6 +189,9 @@ static bool start(void)
              settings.model == ARC_MODEL_A540 ? "A540" : "A440",
              settings.model == ARC_MODEL_A440 && s_cfg.arm3 ? " with an ARM3" : "", s_rom_name,
              (unsigned)settings.ram_kb);
+    if (s_scsi_name) {
+        EMU_LOGI(TAG, "podule 0: %s", s_scsi_name);
+    }
     return true;
 }
 
@@ -387,7 +409,26 @@ static const char *const cpu_names_a440[] = { "ARM2\n8 MHz", "ARM3\n25 MHz (an u
 static const char *const cpu_names_a3020[] = { "ARM250\n12 MHz", "" };
 static const char *const cpu_names_a5000[] = { "ARM3\n25 MHz, its cache", "" };
 static const char *const cpu_names_a540[] = { "ARM3\n26 MHz, its cache", "" };
-static const char *const os_names_a3020[] = { "RISC OS 3.11", "" };
+
+/* The System row: the OS on the first line, on the second the version the
+ * data folder has (rom_store_version(): the newest there), or "no ROM"
+ */
+static const char *const *os_row(bool riscos3_only)
+{
+    static char labels[3][80];
+    static const char *row[4], *row3[2];
+    for (int os = 0; os < 3; os++) {
+        const char *v = rom_store_version((arc_os_t)os);
+        size_t skip = strlen(os_names[os]) - (os == ARC_OS_ARTHUR ? 0 : 1);    /* "RISC OS " of "RISC OS 2.01" */
+        snprintf(labels[os], sizeof(labels[os]), "%s\n%s", os_names[os],
+                 v && strlen(v) > skip ? v + skip + (v[skip] == ' ') : "no ROM");
+        row[os] = labels[os];
+    }
+    row[3] = "";
+    row3[0] = labels[ARC_OS_RISCOS3];
+    row3[1] = "";
+    return riscos3_only ? row3 : row;
+}
 static const uint16_t ram_sizes_a440[] = { 512, 1024, 2048, 4096, 8192 };
 static const char *const ram_names_a440[] = { "512 KB", "1 MB", "2 MB", "4 MB", "8 MB", "" };
 static const uint16_t ram_sizes_a5000[] = { 2048, 4096, 8192 };
@@ -439,14 +480,26 @@ static int os_get(void)
     return a3020() ? 0 : settings.os;
 }
 
-/* Arthur and RISC OS 2.00 take 4 MB at most (the A540's 8 and 16: RISC OS 3) */
+/* Whether the OS the data folder has takes more than one MEMC (over 4 MB):
+ * RISC OS 3, and RISC OS 2.01 (the A540's) and up; RISC OS 2.00's Wimp says
+ * "Too many pages in this machine", Arthur uses 4 MB
+ */
+static bool os_takes_memcs(int os)
+{
+    if (os == ARC_OS_RISCOS3) {
+        return true;
+    }
+    const char *v = os == ARC_OS_RISCOS2 ? rom_store_version(ARC_OS_RISCOS2) : NULL;
+    return v != NULL && strncmp(v, "RISC OS 2.0", 11) == 0 && v[11] >= '1' && v[11] <= '9';
+}
+
 static void os_set(int i)
 {
     if (a3020()) {
         settings.os = ARC_OS_RISCOS3;
     } else if (i >= ARC_OS_ARTHUR && i <= ARC_OS_RISCOS3) {
         settings.os = i;
-        if (i != ARC_OS_RISCOS3 && settings.ram_kb > 4096) {
+        if (!os_takes_memcs(i) && settings.ram_kb > 4096) {
             settings.ram_kb = 4096;
         }
     }
@@ -489,7 +542,7 @@ static void ram_set(int i)
     const uint16_t *sizes = ram_sizes(&n);
     if (i >= 0 && i < n) {
         settings.ram_kb = sizes[i];
-        if (settings.ram_kb > 4096) {
+        if (settings.ram_kb > 4096 && !os_takes_memcs(settings.os)) {
             settings.os = ARC_OS_RISCOS3;
         }
         settings_save();
@@ -539,7 +592,7 @@ static const char *const *choice_names(int i)
                settings.model == ARC_MODEL_A440 ? cpu_names_a440 : cpu_names_a3020;
     }
     if (i == CHOICE_OS) {
-        return a3020() ? os_names_a3020 : os_names;
+        return os_row(a3020());
     }
     if (i == CHOICE_MEMORY) {
         return settings.model == ARC_MODEL_A3010 ? ram_names_a3010 : settings.model == ARC_MODEL_A540 ? ram_names_a540 :
@@ -548,13 +601,15 @@ static const char *const *choice_names(int i)
     return NULL;
 }
 
-/* ---- Discs: two floppy drives and the A3020's and A5000's IDE disc ---- */
+/* ---- Discs: two floppy drives, the A3020's and A5000's IDE disc, the
+ * A540's SCSI disc (its SCSI card's, SCSI ID 0) ---- */
 
 #define DRIVE_IDE       ARC_FLOPPIES
-#define DRIVES          (ARC_FLOPPIES + 1)
+#define DRIVE_SCSI      (ARC_FLOPPIES + 1)
+#define DRIVES          (ARC_FLOPPIES + 2)
 
 static const char *const extensions[] = { ".adf", ".adl", ".img", ".hdf", NULL };
-static const char *const drive_names[DRIVES] = { ":0", ":1", "IDE disc" };
+static const char *const drive_names[DRIVES] = { ":0", ":1", "IDE disc", "SCSI disc" };
 static const disks_size_t sizes[] = {
     { 819200, "800 KB floppy (E)" },
     { 40 * 516096, "20 MB hard disc" },     /* cylinders of 16 heads x 63 sectors */
@@ -570,12 +625,12 @@ static bool hd_name(const char *name)
 
 static bool disc_accepts(int drive, const char *name)
 {
-    return (drive == DRIVE_IDE) == hd_name(name);
+    return (drive == DRIVE_IDE || drive == DRIVE_SCSI) == hd_name(name);
 }
 
 static uint32_t disc_default_size(int drive)
 {
-    return drive == DRIVE_IDE ? 81 * 516096 : 819200;
+    return drive == DRIVE_IDE || drive == DRIVE_SCSI ? 81 * 516096 : 819200;
 }
 
 static const char *disc_extension_for(uint32_t bytes)
@@ -585,13 +640,16 @@ static const char *disc_extension_for(uint32_t bytes)
 
 static bool disc_insert(int drive, const char *path)
 {
-    return drive == DRIVE_IDE ? arc_hd_insert(path) : arc_floppy_insert(drive, path);
+    return drive == DRIVE_IDE ? arc_hd_insert(path) : drive == DRIVE_SCSI ? arc_scsi_insert(path) :
+           arc_floppy_insert(drive, path);
 }
 
 static void disc_eject(int drive)
 {
     if (drive == DRIVE_IDE) {
         arc_hd_eject();
+    } else if (drive == DRIVE_SCSI) {
+        arc_scsi_eject();
     } else {
         arc_floppy_eject(drive);
     }
@@ -599,12 +657,12 @@ static void disc_eject(int drive)
 
 static const char *disc_path(int drive)
 {
-    return drive == DRIVE_IDE ? arc_hd_path() : arc_floppy_path(drive);
+    return drive == DRIVE_IDE ? arc_hd_path() : drive == DRIVE_SCSI ? arc_scsi_path() : arc_floppy_path(drive);
 }
 
 static bool disc_write_protected(int drive)
 {
-    return drive == DRIVE_IDE ? false : arc_floppy_write_protected(drive);
+    return drive == DRIVE_IDE || drive == DRIVE_SCSI ? false : arc_floppy_write_protected(drive);
 }
 
 static bool disc_create(const char *path, uint32_t bytes)
@@ -615,7 +673,7 @@ static bool disc_create(const char *path, uint32_t bytes)
 static const disks_config_t disks = {
     .folder = "arc",
     .extensions = extensions,
-    .description = "Disc images (.ADF, .ADL, .IMG; .HDF the A3020's and A5000's hard disc)",
+    .description = "Disc images (.ADF, .ADL, .IMG; .HDF a hard disc: IDE or SCSI)",
     .title = "Discs",
     .button = "Discs",
     .nvs_namespace = "arcfloppy",
@@ -848,8 +906,12 @@ static void status_rows(emu_json_t *j)
                                                "IDE: the hard disc (.hdf)"
                                              : "The 82C711: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); IDE: "
                                                "the hard disc (.hdf)")
-                                    : a540 ? "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, DOS 720 KB); "
-                                             "no hard disc (the A540's SCSI podule isn't here)"
+                                    : a540 ? (arc_scsi_fitted() ? "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, "
+                                                                  "DOS 720 KB); SCSI: Acorn's SCSI expansion card in "
+                                                                  "podule 0, the hard disc (.hdf) at SCSI ID 0"
+                                                                : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, "
+                                                                  "DOS 720 KB); no hard disc (no SCSI card ROM, aka31.rom, "
+                                                                  "in the data folder)")
                                            : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, DOS 720 KB); no "
                                              "hard disc");
 }
@@ -882,6 +944,18 @@ static void status(emu_json_t *j, int section)
         uint64_t free_bytes = 0, size = 0;
         arc_disc_space(DRIVE_IDE, &free_bytes, &size);
         emu_json_drive_space(j, drive_names[DRIVE_IDE], name, false, active, reads, writes, name ? text : NULL,
+                             free_bytes, size);
+    }
+    {
+        const char *name = disks_name(DRIVE_SCSI);
+        uint32_t reads, writes;
+        bool active;
+        arc_scsi_status(&reads, &writes, &active);
+        snprintf(text, sizeof(text), "%u MB%s", (unsigned)(arc_scsi_size() >> 20),
+                 arc_scsi_fitted() ? "" : " <span class=\"dim\">(the A540's SCSI card)</span>");
+        uint64_t free_bytes = 0, size = 0;
+        arc_disc_space(DRIVE_SCSI, &free_bytes, &size);
+        emu_json_drive_space(j, drive_names[DRIVE_SCSI], name, false, active, reads, writes, name ? text : NULL,
                              free_bytes, size);
     }
 }
@@ -1001,7 +1075,8 @@ static void console_info(char *buf, size_t len)
  *                      OS 3.11, that RAM (512, 1024, 2048, 4096), as model 0 the
  *                      A440, 1 the A3020 (RISC OS 3.11, 2048 or 4096), 2 the
  *                      A5000 (the same), 3 the A3010 (RISC OS 3.11, 1024 up),
- *                      4 the A540 (4096, 8192, 16384: above 4096 RISC OS 3.11)
+ *                      4 the A540 (4096, 8192, 16384: above 4096 RISC OS 3, or
+ *                      2.01 and up)
  */
 static bool console_command(const char *line)
 {
@@ -1060,7 +1135,7 @@ static bool console_command(const char *line)
         int n = sscanf(line + 1, "%d %d %d", &os, &kb, &model);
         if (n >= 2 && os >= ARC_OS_ARTHUR && os <= ARC_OS_RISCOS3 && model >= 0 && model <= ARC_MODEL_A540 &&
             (!settings_riscos3_only(model) || os == ARC_OS_RISCOS3) && kb >= settings_min_kb(model) &&
-            kb <= settings_max_kb(model) && (kb <= 4096 || os == ARC_OS_RISCOS3) && !(kb & (kb - 1))) {
+            kb <= settings_max_kb(model) && (kb <= 4096 || os_takes_memcs(os)) && !(kb & (kb - 1))) {
             settings.model = model;
             settings.os = os;
             settings.ram_kb = kb;

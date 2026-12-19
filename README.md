@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>An Acorn Archimedes in an SDL 3 window on Linux or macOS.</b><br>
-  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A540 (ARM3 at 26 MHz), the A5000 (ARM3 at 25 MHz with its cache), the A3010 (ARM250 at 12 MHz, two joystick ports) or the A3020 / A4000 (ARM250 at 12 MHz), MEMC, IOC and VIDC, up to 16 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
+  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A540 (ARM3 at 26 MHz), the A5000 (ARM3 at 25 MHz with its cache), the A3010 (ARM250 at 12 MHz, two joystick ports) or the A3020 / A4000 (ARM250 at 12 MHz), MEMC, IOC and VIDC, up to 16 MB, Arthur 1.20, RISC OS 2.00 or 2.01 or RISC OS 3.11, two floppy drives, an IDE hard disc and the A540's SCSI disc for disc images.
 </p>
 
 <p align="center">
@@ -85,9 +85,14 @@ It belongs to the SDL desktop family of the ESP32 emulators:
   which RISC OS 3.11 turns on
 - **More than 4 MB**: a MEMC1a for each 4 MB, as the A540 has them (8 or
   16 MB) and second-MEMC upgrades gave the A440 and A5000 (8 MB), with
-  RISC OS 3.11 (RISC OS 2.00 refuses more than 4 MB; the A540's SCSI card
-  isn't emulated)
-- **Arthur 1.20, RISC OS 2.00 or RISC OS 3.11**, chosen on the setup screen.
+  RISC OS 3.11 or RISC OS 2.01 (RISC OS 2.00 refuses more than 4 MB)
+- **The A540's SCSI disc**: Acorn's SCSI expansion card (its WD33C93A, its
+  DMA controller and RAM) in podule 0, with its own ROM (`aka31.rom`, or
+  the AKA32's, in `~/sdlemu/arc/roms/`): RISC OS loads SCSIFS from it, and
+  an `.hdf` image is the disc at SCSI ID 0 (a new blank one from the web
+  page or the setup screen's Discs page)
+- **Arthur 1.20, RISC OS 2.00 (or 2.01) or RISC OS 3.11**, chosen on the setup screen
+  (its buttons show the version the data folder has: the newest of each).
   Each keeps its own CMOS RAM; a first start begins from the OS's own
   defaults with two floppy drives configured, straight into the desktop.
   The clock is set from the Pi's time
@@ -168,7 +173,7 @@ Not part of this repository.
 | Run as fast as it goes (warp) | Ctrl+Alt+W, again for real speed |
 | Take a screenshot | Ctrl+Alt+S (into `~/sdlemu/screenshots`), or the console's `s` |
 | Insert an image | The setup screen's **Disks** page, drop it on the window or the web page, or name it on the command line: `build/sdlarc game.adf` |
-| Start straight into the machine | `build/sdlarc -S`, with the setup screen's rows as `--choice`: `build/sdlarc -S --choice "System=RISC OS 2.00"` |
+| Start straight into the machine | `build/sdlarc -S`, with the setup screen's rows as `--choice`: `build/sdlarc -S --choice "System=RISC OS 2"` |
 | Show the window on another computer | Log in with `ssh -C -Y <the Pi>` and start it there: fine for still pictures; games want the Pi's own monitor |
 | Open a disc | Click its drive on the icon bar (:0 is the right-hand one) |
 | Give the A3020 a hard disc | Web page: a new blank disc of 40, 81 or 162 MB, **Insert into… → IDE disc** |

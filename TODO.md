@@ -51,9 +51,10 @@ call), up to 16 MB.
      `a3010`. And the A540 (2026-12-19): an ARM3 at 26 MHz with the
      memory at 12 MHz, a MEMC for each 4 MB (4, 8 or 16 MB; a second MEMC's
      8 MB on the A440 and A5000 too), RISC OS 3.11 above 4 MB, Dhrystone
-     within 5% of the real one's ratio, the smoke test's `a540`. Left: the
-     A540's SCSI (Acorn's AKA31/AKA32 podule: a WD33C93A, a uPD71071 DMA
-     controller and SCSIFS in the podule's own ROM, which needs an image of
-     that ROM; esp32emu has a SCSI target and esp32sgi a WD33C93A),
-     games and demos that want an ARM3 or the A3010's joysticks, the
-     remaining 5-11% against the real ratios.
+     within 5% of the real one's ratio, the smoke test's `a540`; its SCSI
+     disc (Acorn's AKA31 card: the ROMs from arcarc.nl, esp32emu's
+     WD33C93A and SCSI disc, esp32arc's "The A540's SCSI card") and RISC OS
+     2.01, its own OS. Left: games and demos that want an ARM3 or the
+     A3010's joysticks, the remaining 5-11% against the real ratios, a
+     blank SCSI disc's name (the IDE template's "IDEDisc4"), the AKA32's
+     CD-ROM (CDFS: esp32emu's SCSI CD-ROM target is there).
