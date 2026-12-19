@@ -13,6 +13,7 @@ glue.
 | `src/main.c` | The Archimedes as an `emu_machine_t`: esp32arc's `main/main.c` through `../sdlemu/tools/port_glue.py` and `port_finish.py`, then by hand: RAM and ROM on ARM2 pages by `posix_memalign()`, the picture copied line by line as the raster passes (the core's `copy_by_line`, in the emulation thread: the boards' copier task on another core caught games drawing during the frame half done, see below), the console's `C` frame timing in nanoseconds (reported as a 1 GHz clock's cycles), the ROM message, `shutdown()` saves the CMOS RAM and writes the discs back |
 | `src/settings.c` | esp32arc's, over `emu/nvs.h` (section `arc`, each model's and OS's CMOS RAM as hex) |
 | `src/rom_store.c` | A file in `~/sdlemu/arc/roms/` (`emu_rom_dir()`) of the OS's ROM size (or up to 16 bytes more: Arthur's images) that holds it (any name) |
+| `TODO.md` | The desktop's own list (esp32arc's `TODO.md` is the core's and the board's): the ARM3 models and the A3010 (2026-12-19) |
 | `CMakeLists.txt` | The core's sources globbed; `ARM2_PREFETCH` (esp32emu's ARM2 keeps the two instructions it has fetched when a store overwrites them, as the chip's pipeline does: Elite's protection) |
 
 Keep `src/main.c` in step with esp32arc's `main/main.c`.
