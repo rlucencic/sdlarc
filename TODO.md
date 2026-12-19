@@ -7,7 +7,9 @@ core's and the board's lists. This one is the desktop's.
 
 Where it stands (2026-12-19): the A440 (ARM2 at 8 MHz, Arthur 1.20, RISC OS
 2.00 or 3.11) and the A3020 / A4000 (ARM250 at 12 MHz with SWP, the 82C711,
-the IOEB, RISC OS 3.11, an IDE hard disc), the same machines as on the Tab5.
+the IOEB, RISC OS 3.11, an IDE hard disc), the same machines as on the Tab5;
+and the desktop's own (item 1): the A440's ARM3 upgrade, the A5000 and the
+A3010.
 
 1. **The later models: ARM3 and the rest of the ARM250's** (the user's
    request, 2026-12-19). Desktop first, as sdltt's TT and Falcon and
@@ -41,6 +43,10 @@ the IOEB, RISC OS 3.11, an IDE hard disc), the same machines as on the Tab5.
      OS 2.00 and Arthur run with it off. Dhrystone against !SICK's on real
      machines: the A5000 4.27 times the A440 (real 4.82), the A440's ARM3
      3.41 (real 3.66). On the Pi 5 the A5000 at 100%, 6-17% of a core; the
-     nightly smoke test has it. Left: the A540 (26 MHz, more MEMCs for 8
-     and 16 MB, SCSI), the A3010, the A5000's 8 MB, games and demos that
-     want an ARM3, the remaining 7-11% against the real ratios.
+     nightly smoke test has it. And the A3010 (2026-12-19): the A3020
+     without the hard disc, 1 MB and up, its two joystick ports on the
+     IOEB (gamepads; RISC OS 3.11's Joystick module reads them), a TV's
+     monitor lead (the desktop at 640 x 256, 50 Hz), the smoke test's
+     `a3010`. Left: the A540 (26 MHz, more MEMCs for 8 and 16 MB, SCSI),
+     the A5000's 8 MB, games and demos that want an ARM3 or the A3010's
+     joysticks, the remaining 7-11% against the real ratios.

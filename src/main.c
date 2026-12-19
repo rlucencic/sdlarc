@@ -165,8 +165,8 @@ static bool start(void)
         return false;
     }
     EMU_LOGI(TAG, "%s%s, %s, %u KB", settings.model == ARC_MODEL_A5000 ? "A5000" :
-             settings.model == ARC_MODEL_A3020 ? "A3020" : "A440", s_cfg.arm3 ? " with an ARM3" : "", s_rom_name,
-             (unsigned)settings.ram_kb);
+             settings.model == ARC_MODEL_A3020 ? "A3020" : settings.model == ARC_MODEL_A3010 ? "A3010" : "A440",
+             s_cfg.arm3 ? " with an ARM3" : "", s_rom_name, (unsigned)settings.ram_kb);
     return true;
 }
 
@@ -249,8 +249,61 @@ static const uint8_t modifier_to_arc[8] = { 0x3B, 0x4C, 0x5E, 0x5E, 0x61, 0x58, 
 
 static uint8_t s_modifiers;
 
+/* Gamepads (the runtime's): the A3010's joysticks, pad 0 (and 2) joystick
+ * 0, pad 1 (and 3) joystick 1, either fire button its one. The other
+ * models have no joystick port: there the pads give the keys the runtime
+ * gives a machine without joysticks (the cursor keys, A and X Space, B and
+ * Y Return), down while the keyboard or a pad holds them. Start and Back
+ * are Return and Escape on all of them (the runtime's, gamepad_keys)
+ */
+static const uint8_t pad_usage[6] = { 0x52, 0x51, 0x50, 0x4F, 0x2C, 0x28 };    /* EMU_PAD_* bits 0-5 */
+static const uint8_t pad_start_back[8] = { 0, 0, 0, 0, 0, 0, 0x28, 0x29 };
+static uint8_t s_pad_buttons[EMU_PADS];     /* each pad's EMU_PAD_* */
+static uint8_t s_pad_kbd;                   /* bit b: the keyboard holds pad_usage[b] */
+static uint8_t s_pad_down;                  /* bit b: pad_usage[b]'s key down in the machine */
+
+static void pad_keys(void)
+{
+    uint8_t held = s_pad_kbd;
+    for (int i = 0; i < EMU_PADS && settings.model != ARC_MODEL_A3010; i++) {
+        held |= s_pad_buttons[i] & 0x3F;
+    }
+    uint8_t changed = held ^ s_pad_down;
+    s_pad_down = held;
+    for (int b = 0; b < 6; b++) {
+        if (changed >> b & 1) {
+            arc_key(usage_to_arc[pad_usage[b]] & 0x7F, held >> b & 1);
+        }
+    }
+}
+
+/* The A3010's joystick 0 or 1 from its pads (arc_joystick()'s bits) */
+static uint8_t pad_joystick(int port)
+{
+    uint8_t bits = 0;
+    for (int i = port; i < EMU_PADS && settings.model == ARC_MODEL_A3010; i += 2) {
+        bits |= (s_pad_buttons[i] & 0x0F) | (s_pad_buttons[i] & (EMU_PAD_FIRE | EMU_PAD_FIRE2) ? 0x10 : 0);
+    }
+    return bits;
+}
+
+static void gamepad(int pad, const emu_pad_t *p)
+{
+    s_pad_buttons[pad] = p->buttons;
+    arc_joystick(0, pad_joystick(0));
+    arc_joystick(1, pad_joystick(1));
+    pad_keys();
+}
+
 static void hid_key(uint8_t usage, bool pressed)
 {
+    for (int b = 0; b < 6; b++) {
+        if (usage == pad_usage[b]) {
+            s_pad_kbd = pressed ? s_pad_kbd | (uint8_t)(1u << b) : s_pad_kbd & (uint8_t)~(1u << b);
+            pad_keys();
+            return;
+        }
+    }
     if (usage >= 0xE0 && usage <= 0xE7) {
         int bit = usage - 0xE0;
         uint8_t code = modifier_to_arc[bit];
@@ -320,19 +373,23 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_CPU, CHOICE_MENU, CHOICES };
 
-static const char *const model_names[] = { "A440\nARM2, 8 MHz", "A3020 / A4000\nARM250, 12 MHz",
-                                           "A5000\nARM3, 25 MHz", "" };
+/* The Model row's buttons, oldest first (settings.model keeps arc_model_t) */
+static const char *const model_names[] = { "A440\nARM2, 8 MHz", "A3010\nARM250, joysticks",
+                                           "A3020 / A4000\nARM250, IDE", "A5000\nARM3, 25 MHz", "" };
+static const arc_model_t model_order[] = { ARC_MODEL_A440, ARC_MODEL_A3010, ARC_MODEL_A3020, ARC_MODEL_A5000 };
 static const char *const cpu_names_a440[] = { "ARM2\n8 MHz", "ARM3\n25 MHz (an upgrade)", "" };
 static const char *const cpu_names_a3020[] = { "ARM250\n12 MHz", "" };
 static const char *const cpu_names_a5000[] = { "ARM3\n25 MHz, its cache", "" };
 static const char *const os_names_a3020[] = { "RISC OS 3.11", "" };
 static const uint16_t ram_sizes_a440[] = { 512, 1024, 2048, 4096 };
 static const char *const ram_names_a440[] = { "512 KB", "1 MB", "2 MB", "4 MB", "" };
+static const uint16_t ram_sizes_a3010[] = { 1024, 2048, 4096 };
+static const char *const ram_names_a3010[] = { "1 MB", "2 MB", "4 MB", "" };
 static const uint16_t ram_sizes_a3020[] = { 2048, 4096 };
 static const char *const ram_names_a3020[] = { "2 MB", "4 MB", "" };
 static const char *const menu_names[] = { "Right", "Middle", "" };
 
-/* The A3020's and A5000's: RISC OS 3 with 2 or 4 MB */
+/* All but the A440: RISC OS 3 */
 static bool a3020(void)
 {
     return settings.model != ARC_MODEL_A440;
@@ -340,19 +397,24 @@ static bool a3020(void)
 
 static int model_get(void)
 {
-    return settings.model;
+    for (int i = 0; i < (int)(sizeof(model_order) / sizeof(model_order[0])); i++) {
+        if (model_order[i] == settings.model) {
+            return i;
+        }
+    }
+    return 0;
 }
 
-/* The A3020 and A5000 run RISC OS 3 with 2 or 4 MB */
+/* All but the A440 run RISC OS 3, with their least memory or more */
 static void model_set(int i)
 {
-    if (i == ARC_MODEL_A440 || i == ARC_MODEL_A3020 || i == ARC_MODEL_A5000) {
-        settings.model = i;
-        if (i != ARC_MODEL_A440) {
+    if (i >= 0 && i < (int)(sizeof(model_order) / sizeof(model_order[0]))) {
+        settings.model = model_order[i];
+        if (settings.model != ARC_MODEL_A440) {
             settings.os = ARC_OS_RISCOS3;
-            if (settings.ram_kb < 2048) {
-                settings.ram_kb = 2048;
-            }
+        }
+        if (settings.ram_kb < settings_min_kb(settings.model)) {
+            settings.ram_kb = settings_min_kb(settings.model);
         }
         settings_save();
     }
@@ -375,6 +437,10 @@ static void os_set(int i)
 
 static const uint16_t *ram_sizes(int *n)
 {
+    if (settings.model == ARC_MODEL_A3010) {
+        *n = 3;
+        return ram_sizes_a3010;
+    }
     *n = a3020() ? 2 : 4;
     return a3020() ? ram_sizes_a3020 : ram_sizes_a440;
 }
@@ -441,18 +507,18 @@ static const char *const *choice_names(int i)
 {
     if (i == CHOICE_CPU) {
         return settings.model == ARC_MODEL_A5000 ? cpu_names_a5000 :
-               settings.model == ARC_MODEL_A3020 ? cpu_names_a3020 : cpu_names_a440;
+               settings.model == ARC_MODEL_A440 ? cpu_names_a440 : cpu_names_a3020;
     }
     if (i == CHOICE_OS) {
         return a3020() ? os_names_a3020 : os_names;
     }
     if (i == CHOICE_MEMORY) {
-        return a3020() ? ram_names_a3020 : ram_names_a440;
+        return settings.model == ARC_MODEL_A3010 ? ram_names_a3010 : a3020() ? ram_names_a3020 : ram_names_a440;
     }
     return NULL;
 }
 
-/* ---- Discs: two floppy drives and the A3020's IDE disc ---- */
+/* ---- Discs: two floppy drives and the A3020's and A5000's IDE disc ---- */
 
 #define DRIVE_IDE       ARC_FLOPPIES
 #define DRIVES          (ARC_FLOPPIES + 1)
@@ -519,7 +585,7 @@ static bool disc_create(const char *path, uint32_t bytes)
 static const disks_config_t disks = {
     .folder = "arc",
     .extensions = extensions,
-    .description = "Disc images (.ADF, .ADL, .IMG; .HDF the A3020's hard disc)",
+    .description = "Disc images (.ADF, .ADL, .IMG; .HDF the A3020's and A5000's hard disc)",
     .title = "Discs",
     .button = "Discs",
     .nvs_namespace = "arcfloppy",
@@ -601,8 +667,9 @@ static void status_rows(emu_json_t *j)
     arc_get_status(&s);
     arc_chips_t c;
     arc_get_chips(&c);
-    bool arm250 = s_cfg.model != ARC_MODEL_A440;     /* (the A3020's and A5000's I/O: the 82C711, the IOEB) */
+    bool arm250 = s_cfg.model != ARC_MODEL_A440;     /* (the 82C711 and the IOEB: all but the A440) */
     bool a5000 = s_cfg.model == ARC_MODEL_A5000;
+    bool a3010 = s_cfg.model == ARC_MODEL_A3010;
     char ram[16];
     if (s_cfg.ram_size >= 1024 * 1024) {
         snprintf(ram, sizeof(ram), "%u MB", (unsigned)(s_cfg.ram_size >> 20));
@@ -610,6 +677,8 @@ static void status_rows(emu_json_t *j)
         snprintf(ram, sizeof(ram), "%u KB", (unsigned)(s_cfg.ram_size >> 10));
     }
     snprintf(text, sizeof(text), a5000 ? "Acorn A5000: ARM3, %s RAM, MEMC1a, VIDC1a, IOC, the 82C710, the IOEB" :
+             a3010 ? "Acorn A3010: the ARM250 (ARM2, MEMC, VIDC and IOC in one), %s RAM, the 82C711, the IOEB "
+                     "with two joystick ports" :
              arm250 ? "Acorn A3020 / A4000: the ARM250 (ARM2, MEMC, VIDC and IOC in one), %s RAM, the 82C711, the IOEB"
                     : s_cfg.arm3 ? "Acorn Archimedes A440 with an ARM3: %s RAM, MEMC1a, VIDC1a, IOC, WD1772"
                                  : "Acorn Archimedes A440: ARM2, %s RAM, MEMC1a, VIDC1a, IOC, WD1772", ram);
@@ -714,7 +783,27 @@ static void status_rows(emu_json_t *j)
     }
     emu_json_row(j, "Interrupts", text);
 
-    emu_json_row(j, "Discs", arm250 ? (a5000 ? "The 82C710: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); "
+    if (a3010) {
+        /* the joysticks as the IOEB has them */
+        static const char *const dirs[5] = { "up", "down", "left", "right", "fire" };
+        int n2 = 0;
+        for (int port = 0; port < 2; port++) {
+            uint8_t bits = pad_joystick(port);
+            n2 += snprintf(text + n2, sizeof(text) - n2, "%s%d:", port ? "; " : "", port);
+            for (int b = 0; b < 5; b++) {
+                if (bits >> b & 1) {
+                    n2 += snprintf(text + n2, sizeof(text) - n2, " %s", dirs[b]);
+                }
+            }
+            n2 += snprintf(text + n2, sizeof(text) - n2, "%s", bits ? "" : " -");
+        }
+        snprintf(text + n2, sizeof(text) - n2, " <span class=\"dim\">(the IOEB's; gamepads 0 and 2, 1 and 3)</span>");
+        emu_json_row(j, "Joysticks", text);
+    }
+
+    emu_json_row(j, "Discs", a3010 ? "The 82C711: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); no hard "
+                                     "disc (the 82C711's IDE isn't wired)" :
+                             arm250 ? (a5000 ? "The 82C710: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); "
                                                "IDE: the hard disc (.hdf)"
                                              : "The 82C711: two drives (ADFS D, E, F; L, DOS 720 KB and 1.44 MB); IDE: "
                                                "the hard disc (.hdf)")
@@ -745,7 +834,8 @@ static void status(emu_json_t *j, int section)
         bool active;
         arc_hd_status(&reads, &writes, &active);
         snprintf(text, sizeof(text), "%u MB%s", (unsigned)(arc_hd_size() >> 20),
-                 s_cfg.model != ARC_MODEL_A440 ? "" : " <span class=\"dim\">(the A3020's and A5000's)</span>");
+                 s_cfg.model != ARC_MODEL_A440 && s_cfg.model != ARC_MODEL_A3010
+                     ? "" : " <span class=\"dim\">(the A3020's and A5000's)</span>");
         uint64_t free_bytes = 0, size = 0;
         arc_disc_space(DRIVE_IDE, &free_bytes, &size);
         emu_json_drive_space(j, drive_names[DRIVE_IDE], name, false, active, reads, writes, name ? text : NULL,
@@ -866,7 +956,8 @@ static void console_info(char *buf, size_t len)
  *   T <text>           type text (\n Return)
  *   R <os> <KB> [model]  restart with OS 0 Arthur 1.20, 1 RISC OS 2.00, 2 RISC
  *                      OS 3.11, that RAM (512, 1024, 2048, 4096), as model 0 the
- *                      A440 or 1 the A3020 (RISC OS 3.11, 2048 or 4096)
+ *                      A440, 1 the A3020 (RISC OS 3.11, 2048 or 4096), 2 the
+ *                      A5000 (the same), 3 the A3010 (RISC OS 3.11, 1024 up)
  */
 static bool console_command(const char *line)
 {
@@ -923,8 +1014,8 @@ static bool console_command(const char *line)
     case 'R': {
         int os = 0, kb = 0, model = 0;
         int n = sscanf(line + 1, "%d %d %d", &os, &kb, &model);
-        if (n >= 2 && os >= ARC_OS_ARTHUR && os <= ARC_OS_RISCOS3 && model >= 0 && model <= ARC_MODEL_A5000 &&
-            (model == ARC_MODEL_A440 || (os == ARC_OS_RISCOS3 && kb >= 2048))) {
+        if (n >= 2 && os >= ARC_OS_ARTHUR && os <= ARC_OS_RISCOS3 && model >= 0 && model <= ARC_MODEL_A3010 &&
+            (model == ARC_MODEL_A440 || os == ARC_OS_RISCOS3) && kb >= settings_min_kb(model)) {
             for (int i = 0; i < 4; i++) {
                 if (ram_sizes_a440[i] == kb) {
                     settings.model = model;
@@ -964,6 +1055,8 @@ static const emu_machine_t machine = {
     .hid_key = hid_key,
     .hid_mouse = hid_mouse,
     .touchpad = touchpad,
+    .gamepad = gamepad,
+    .gamepad_keys = pad_start_back,
     .choices = choices,
     .choice_count = CHOICES,
     .choice_names = choice_names,

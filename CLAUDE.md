@@ -105,6 +105,23 @@ the A5000 runs at 100%, the emulation's thread 6% of a core at the RISC OS
 the Mac 7% at the desktop. sdlemu's smoke test has it (`a5000`, the IDE
 disc from smoke.conf's `arc-hd`).
 
+The A3010 (2026-12-19, TODO 1; esp32arc's CLAUDE.md, "The A3010"): the
+Model row's second button (the row in age order through `model_order[]`;
+`settings.model` keeps `arc_model_t`, the A3010 3), 1, 2 or 4 MB, its CMOS
+apart (`cmos7`), no hard disc. Gamepads: `gamepad()` makes pads 0 and 2
+the A3010's joystick 0, 1 and 3 joystick 1 (`arc_joystick()`); on the
+other models it gives the keys the runtime gives a machine without
+joysticks (cursor keys, Space, Return), counted with the keyboard's
+(`pad_keys()`: `hid_key()` notes those six), and `gamepad_keys` keeps
+Start Return and Back Escape on all. The machine card has a Joysticks row
+(the A3010's). Checked on the Mac (headless, SDL's virtual pads):
+`Joystick_Read` gives &10040, &C0C0, &4000; the A440's pad the cursor keys,
+Space, Return (BASIC's INKEY), Back Escape, Start Return. sdlemu's smoke
+test has it (`a3010`: pad 0 holds up and fire while BASIC reads it; no
+disc). Its desktop starts as on a TV (640 x 256, 50 Hz; the A3020 and
+A5000 keep their VGA monitor's 640 x 480): the IOEB's monitor ID,
+esp32arc's lessons.
+
 Not yet: Arthur, the A3020, the window by hand on the Pi, the
 mouse by hand, Simon the Sorcerer past its
 manual check (the answers are in its manual).

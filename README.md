@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>An Acorn Archimedes in an SDL 3 window on Linux or macOS.</b><br>
-  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A3020 / A4000 (ARM250 at 12 MHz) or the A5000 (ARM3 at 25 MHz with its cache), MEMC, IOC and VIDC, up to 4 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
+  The A440 (ARM2 at 8 MHz, or with an ARM3 at 25 MHz), the A3010 (ARM250 at 12 MHz, two joystick ports), the A3020 / A4000 (ARM250 at 12 MHz) or the A5000 (ARM3 at 25 MHz with its cache), MEMC, IOC and VIDC, up to 4 MB, Arthur 1.20, RISC OS 2.00 or RISC OS 3.11, two floppy drives and an IDE hard disc for disc images.
 </p>
 
 <p align="center">
@@ -76,7 +76,10 @@ It belongs to the SDL desktop family of the ESP32 emulators:
   two screens show whole frames
 - **A3020 / A4000**: the 82C711 (the floppy controller with high density
   discs, the IDE interface), the IOEB (VGA timings, the monitor's ID): the
-  RISC OS 3.11 desktop at 640×480
+  RISC OS 3.11 desktop at 640×480 on a VGA monitor
+- **A3010**: the A3020 without the hard disc, 1 MB and up, a TV's desktop
+  (640×256 at 50 Hz), and its two joystick ports on the IOEB: gamepads
+  are its joysticks, which RISC OS 3.11's own Joystick module reads
 - **Arthur 1.20, RISC OS 2.00 or RISC OS 3.11**, chosen on the setup screen.
   Each keeps its own CMOS RAM; a first start begins from the OS's own
   defaults with two floppy drives configured, straight into the desktop.
@@ -171,9 +174,11 @@ inserted images are remembered across starts. `build/sdlarc --help` lists the op
 (the Windows/⌘ keys too), Ctrl and Shift as themselves on both sides;
 Backspace, Delete, Insert, Home, Page Up and Page Down as themselves; End
 is Copy, Pause is Break, Print and Scroll Lock as themselves; F1-F12 and
-the keypad (Num Lock, /, *, -, +, Enter; the keypad's = is its #). A
-gamepad gives keys: the d-pad or the left stick the cursor keys, A and X
-Space, B and Y Return, Start Return, Back Escape.
+the keypad (Num Lock, /, *, -, +, Enter; the keypad's = is its #). On the
+A3010 a gamepad is a joystick (the first joystick 0, the second joystick
+1; the d-pad or the left stick, any of A, B, X and Y fire); on the other
+models it gives keys: the d-pad or the left stick the cursor keys, A and X
+Space, B and Y Return. Start is Return, Back Escape.
 
 ## How it works
 
