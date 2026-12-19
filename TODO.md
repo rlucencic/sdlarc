@@ -62,5 +62,8 @@ call), up to 16 MB.
      Filer window `CDFS::0.$`). ARM3 and A3010 games checked in `sdlarc`:
      *Star Fighter 3000* on A5000 (8.17 MIPS, 97.2% cache hits), *Spheres
      of Chaos* on A540 (8.22 MIPS, 99.4% cache hits), and *SWIV* on A3010
-     (started via joystick port 0). Left: the remaining 5-11% against the
-     real `!SICK` ratios (likely compiler store frequency).
+     (started via joystick port 0). ARM2 `STR` (`2N` uncached) and ARM3 `STM`
+     (no extra internal cycle when cached) fixed in `esp32emu`'s `arm2.c`:
+     Dhrystone ratios now match real `!SICK` closely (A440+ARM3 3.58× vs real
+     3.66×, A540 4.60× vs real 4.60×). All 6 Archimedes smoke tests (`arc`,
+     `a5000`, `a540` with CDFS, `a3020`, `arthur`, `a3010`) pass on Pi 5.
