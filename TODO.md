@@ -57,7 +57,10 @@ call), up to 16 MB.
      and RISC OS 2.01, its own OS. Blank SCSI discs now get `"SCSIDisc4"`
      (`arc_hd_create_named()`), and the SCSI card's CD-ROM at SCSI ID 4
      (Sony CDU-541, `.iso`, `rom_store.c` preferring full AKA32/AKA35
-     CDFS & SCSI ROMs over AKA31) is wired into CDFS (checked in `arc_host`
-     with `*Devices`, `*CDFS`, `*Cat`, `*Type`). Left: games and demos that
-     want an ARM3 or the A3010's joysticks, and the remaining 5-11% against
-     the real `!SICK` ratios (likely compiler store frequency).
+     CDFS & SCSI ROMs over AKA31) is wired into CDFS (checked in `sdlarc`
+     with *The RISC DISC Vol. 1* 510 MB ISO: `*Devices`, `*CDFS`, `*Cat`,
+     Filer window `CDFS::0.$`). ARM3 and A3010 games checked in `sdlarc`:
+     *Star Fighter 3000* on A5000 (8.17 MIPS, 97.2% cache hits), *Spheres
+     of Chaos* on A540 (8.22 MIPS, 99.4% cache hits), and *SWIV* on A3010
+     (started via joystick port 0). Left: the remaining 5-11% against the
+     real `!SICK` ratios (likely compiler store frequency).

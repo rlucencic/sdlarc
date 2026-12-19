@@ -157,12 +157,15 @@ desktop; A3020 (RISC OS 3.11, 4 MB) with `BLANK0002.hdf` (`IDEDisc4`,
 `*Cat :4`) and `RO3Apps1.adf`; A540 (RISC OS 3.11, 16 MB) with `aka35.rom`
 (auto-selected over `aka31.rom` and rejecting the duplicated-page
 `aka32.rom` dump), `SCSIDisc4` blank SCSI disc, and CDFS CD-ROM at SCSI
-ID 4 (`*Devices`, `*CDFS`, `*Type` from an ISO-9660 image). Also fixed
-two desktop UX bugs in `esp32arc`: brief clicks/taps falling between
+ID 4 (*The RISC DISC Vol. 1*, 510 MB ISO: `*Devices`, `*CDFS`, `*Cat`,
+and Filer window `CDFS::0.$` with app sprites); *Star Fighter 3000* on
+A5000 (320×256 8 bpp, 8.17 MIPS, 97.2% ARM3 cache hit rate); *Spheres of
+Chaos* on A540 (320×256 8 bpp, 8.22 MIPS, 99.4% ARM3 cache hit rate);
+*SWIV* on A3010 (320×256 4 bpp, started via A3010 joystick port 0). Also
+fixed two desktop UX bugs in `esp32arc`: brief clicks/taps falling between
 RISC OS's 100 Hz ticks during `sdlarc`'s frame sleep (`MIN_HOLD` 25 ms in
 `keyboard.c`), and empty IDE `:4` stalling ADFS for several seconds at
 boot/click (`ide.c` now aborts immediately when no `.hdf` is inserted).
 
-Not yet: the window and mouse by hand on the Pi, ARM3 / A3010 game/demo
-checks, Simon the Sorcerer past its manual check (the answers are in its
-manual).
+Not yet: the window and mouse by hand on the Pi, Simon the Sorcerer past
+its manual check (the answers are in its manual).
