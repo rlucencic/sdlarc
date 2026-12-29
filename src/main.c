@@ -263,7 +263,7 @@ static const uint8_t usage_to_arc[0x68] = {
     [0x5F] = K(0x37), [0x60] = K(0x38), [0x61] = K(0x39),                       /* keypad 7 8 9 */
     [0x62] = K(0x65),      /* keypad 0 */
     [0x63] = K(0x66),      /* keypad . */
-    [0x64] = K(0x33),      /* non-US \ (left of Z) */
+    [0x64] = K(0x10),      /* ISO ` ~ (left of Z) -> Archimedes ` ~ */
     [0x67] = K(0x25),      /* keypad = -> keypad # */
 };
 
