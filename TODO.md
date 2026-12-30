@@ -70,6 +70,6 @@ call), up to 16 MB.
 
 ## Roadmap (2026-12-30)
 
-- [ ] Add `.apd` / `.jfd` / `.hfe` copy-protected disc image support.
+- [x] Add `.apd` / `.jfd` / `.hfe` copy-protected disc image support. (Done 2026-12-30: `.hfe` v1/v3, `.apd` `"APDX0001"`, and `.jfd` `"JFDI"` parsers with optional zlib gzip inflation and MFM bitstream sector decoding in `esp32arc/floppy.c`; accepted in `sdlarc`.)
 - [ ] Add Ethernet podule backed by `usernet`.
 - [ ] Explore RiscPC (ARM610/710 + VIDC20) support.

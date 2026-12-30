@@ -609,7 +609,7 @@ static const char *const *choice_names(int i)
 #define DRIVE_CD        (ARC_FLOPPIES + 2)
 #define DRIVES          (ARC_FLOPPIES + 3)
 
-static const char *const extensions[] = { ".adf", ".adl", ".img", ".hdf", ".iso", NULL };
+static const char *const extensions[] = { ".adf", ".adl", ".img", ".apd", ".jfd", ".hfe", ".hdf", ".iso", NULL };
 static const char *const drive_names[DRIVES] = { ":0", ":1", "IDE disc", "SCSI disc", "CD-ROM" };
 static const disks_size_t sizes[] = {
     { 819200, "800 KB floppy (E)" },
