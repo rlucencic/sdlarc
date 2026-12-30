@@ -228,3 +228,29 @@ const char *rom_store_source(void)
 {
     return "the data folder";
 }
+
+bool rom_store_load_riscpc(uint8_t *buf, uint32_t *size, const char **name)
+{
+    static const struct { const char *file; uint32_t bytes; const char *label; } candidates[] = {
+        { "riscos350.rom", 2 * 1024 * 1024, "RISC OS 3.50 (RiscPC)" },
+        { "riscos360.rom", 4 * 1024 * 1024, "RISC OS 3.60 (RiscPC)" },
+        { "riscos370.rom", 4 * 1024 * 1024, "RISC OS 3.70 (RiscPC)" },
+        { "riscos371.rom", 4 * 1024 * 1024, "RISC OS 3.71 (RiscPC)" },
+    };
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+        char path[1500];
+        snprintf(path, sizeof(path), "%s/%s", emu_rom_dir(), candidates[i].file);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        bool ok = fread(buf, 1, candidates[i].bytes, f) == candidates[i].bytes;
+        fclose(f);
+        if (ok) {
+            EMU_LOGI(TAG, "RiscPC ROM from %s", path);
+            *size = candidates[i].bytes;
+            snprintf(s_name, sizeof(s_name), "%s", candidates[i].label);
+            *name = s_name;
+            return true;
+        }
+    }
+    return false;
+}

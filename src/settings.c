@@ -24,7 +24,7 @@ void settings_load(void)
     }
     uint8_t u8;
     uint16_t u16;
-    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_A540) {
+    if (nvs_get_u8(h, "model", &u8) == ESP_OK && u8 <= ARC_MODEL_RISCPC) {
         settings.model = u8;
     }
     if (nvs_get_u8(h, "os", &u8) == ESP_OK && u8 <= ARC_OS_RISCOS3) {
@@ -57,12 +57,12 @@ void settings_load(void)
 
 uint16_t settings_min_kb(arc_model_t model)
 {
-    return model == ARC_MODEL_A440 ? 512 : model == ARC_MODEL_A3010 ? 1024 : model == ARC_MODEL_A540 ? 4096 : 2048;
+    return model == ARC_MODEL_RISCPC ? 16384 : model == ARC_MODEL_A440 ? 512 : model == ARC_MODEL_A3010 ? 1024 : model == ARC_MODEL_A540 ? 4096 : 2048;
 }
 
 uint16_t settings_max_kb(arc_model_t model)
 {
-    return model == ARC_MODEL_A540 ? 16384 : model == ARC_MODEL_A440 || model == ARC_MODEL_A5000 ? 8192 : 4096;
+    return model == ARC_MODEL_RISCPC || model == ARC_MODEL_A540 ? 16384 : model == ARC_MODEL_A440 || model == ARC_MODEL_A5000 ? 8192 : 4096;
 }
 
 bool settings_riscos3_only(arc_model_t model)
@@ -92,6 +92,10 @@ void settings_save(void)
  */
 static void cmos_key(arc_model_t model, arc_os_t os, char *key, size_t len)
 {
+    if (model == ARC_MODEL_RISCPC) {
+        snprintf(key, len, "cmos_rpc");
+        return;
+    }
     snprintf(key, len, "cmos%d", (int)os + (model == ARC_MODEL_A3020 ? 3 : model == ARC_MODEL_A5000 ? 4 :
                                             model == ARC_MODEL_A3010 ? 5 : model == ARC_MODEL_A540 ? 8 : 0));
 }

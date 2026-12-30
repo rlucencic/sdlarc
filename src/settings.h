@@ -4,6 +4,9 @@
 #include <stdint.h>
 #include "arc.h"
 
+/* Desktop-only RiscPC 600 (ARM610 + IOMD + VIDC20) model */
+#define ARC_MODEL_RISCPC    ((arc_model_t)(ARC_MODEL_A540 + 1))
+
 /* Machine settings kept in NVS (namespace "arc") */
 typedef struct {
     uint8_t model;          /* arc_model_t */

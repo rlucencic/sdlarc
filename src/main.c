@@ -20,6 +20,7 @@
 #include "emu/emu.h"
 #include "arc.h"
 #include "arm2.h"
+#include "riscpc.h"
 #include "usernet.h"
 #include "rom_store.h"
 #include "settings.h"
@@ -27,6 +28,10 @@
 static const char *TAG = "main";
 
 static arc_config_t s_cfg;
+static riscpc_t s_rpc;
+static bool s_is_rpc;
+static uint8_t *s_rpc_vram;
+static uint8_t *s_rpc_rom;
 static uint8_t *s_rom_copy;
 static const char *s_rom_name;
 static uint8_t s_scsi_rom[65536];       /* the A540's SCSI card's ROM */
@@ -57,6 +62,8 @@ static void reserve_memory(void)
     settings_load();
     s_cfg.ram = aligned(RAM_MAX);
     s_rom_copy = aligned(ROM_MAX_SIZE);
+    s_rpc_vram = aligned(RISCPC_VRAM_SIZE);
+    s_rpc_rom = aligned(4 * 1024 * 1024);
     s_cfg.page_table = malloc(ARM2_PAGES * sizeof(uintptr_t));
     EMU_LOGI(TAG, "RAM %s, ROM %s", s_cfg.ram ? "ok" : "MISSING", s_rom_copy ? "ok" : "MISSING");
 }
@@ -85,7 +92,11 @@ static void load_cmos(void)
         s_cmos_model = settings.model;
         s_cmos_os = settings.os;
         if (!settings_load_cmos(settings.model, settings.os, s_cmos)) {
-            arc_cmos_defaults(settings.model, settings.os, s_cmos);
+            if (settings.model == ARC_MODEL_RISCPC) {
+                riscpc_cmos_defaults(s_cmos);
+            } else {
+                arc_cmos_defaults(settings.model, settings.os, s_cmos);
+            }
             s_cmos_dirty = true;
         }
     }
@@ -208,6 +219,32 @@ static bool start(void)
         emu_set_message("Not enough memory for the Archimedes.");
         return false;
     }
+    if (settings.model == ARC_MODEL_RISCPC) {
+        if (!s_rpc_rom || !s_rpc_vram || !rom_store_load_riscpc(s_rpc_rom, &rom_size, &s_rom_name)) {
+            static char text[1400];
+            snprintf(text, sizeof(text), "No RiscPC ROM: copy riscos350.rom (2 MB) into %s.", emu_rom_dir());
+            emu_set_message(text);
+            return false;
+        }
+        load_cmos();
+        net_stop();
+        riscpc_config_t rcfg = {
+            .cpu_id = rom_size > 2u * 1024 * 1024 ? ARM32_ID_ARM710 : ARM32_ID_ARM610,
+            .ram = s_cfg.ram,
+            .ram_size = 16u * 1024 * 1024,
+            .vram = s_rpc_vram,
+            .vram_size = RISCPC_VRAM_SIZE,
+            .rom = s_rpc_rom,
+            .rom_size = rom_size,
+            .cmos = s_cmos,
+            .cmos_changed = cmos_changed,
+        };
+        riscpc_init(&s_rpc, &rcfg);
+        s_is_rpc = true;
+        EMU_LOGI(TAG, "RiscPC 600, %s, 16 MB DRAM + 2 MB VRAM", s_rom_name);
+        return true;
+    }
+    s_is_rpc = false;
     if (!rom_store_load(settings.os, s_rom_copy, &rom_size, &s_rom_name)) {
         static char text[1400];
         static const char *const files[] = { "arthur120.rom", "riscos200.rom", "riscos311.rom" };
@@ -286,8 +323,36 @@ static bool start(void)
 
 static void screen_mode(emu_screen_t *mode)
 {
+    if (s_is_rpc) {
+        riscpc_screen_mode(&s_rpc, &mode->width, &mode->height, NULL);
+        mode->hz = ARC_FRAME_HZ;
+        return;
+    }
     arc_screen_size(&mode->width, &mode->height);
     mode->hz = ARC_FRAME_HZ;
+}
+
+static uint32_t screen_signature(void)
+{
+    return s_is_rpc ? riscpc_screen_signature(&s_rpc) : arc_screen_signature();
+}
+
+static void render_line(int y, uint16_t *dst)
+{
+    if (s_is_rpc) {
+        riscpc_render_line_rgb565(&s_rpc, y, dst);
+    } else {
+        arc_render_line_rgb565(y, dst);
+    }
+}
+
+static void on_reset(void)
+{
+    if (s_is_rpc) {
+        riscpc_reset(&s_rpc);
+    } else {
+        arc_reset();
+    }
 }
 
 /* ---- Keyboard, mouse, touch ---- */
@@ -409,8 +474,46 @@ static void gamepad(int pad, const emu_pad_t *p)
     pad_keys();
 }
 
+static const uint8_t usage_to_ps2[0x68] = {
+    [0x04] = 0x1C, [0x05] = 0x32, [0x06] = 0x21, [0x07] = 0x23, /* a b c d */
+    [0x08] = 0x24, [0x09] = 0x2B, [0x0A] = 0x34, [0x0B] = 0x33, /* e f g h */
+    [0x0C] = 0x43, [0x0D] = 0x3B, [0x0E] = 0x42, [0x0F] = 0x4B, /* i j k l */
+    [0x10] = 0x3A, [0x11] = 0x31, [0x12] = 0x44, [0x13] = 0x4D, /* m n o p */
+    [0x14] = 0x15, [0x15] = 0x2D, [0x16] = 0x1B, [0x17] = 0x2C, /* q r s t */
+    [0x18] = 0x3C, [0x19] = 0x2A, [0x1A] = 0x1D, [0x1B] = 0x22, /* u v w x */
+    [0x1C] = 0x35, [0x1D] = 0x1A,                               /* y z */
+    [0x1E] = 0x16, [0x1F] = 0x1E, [0x20] = 0x26, [0x21] = 0x25, /* 1 2 3 4 */
+    [0x22] = 0x2E, [0x23] = 0x36, [0x24] = 0x3D, [0x25] = 0x3E, /* 5 6 7 8 */
+    [0x26] = 0x46, [0x27] = 0x45,                               /* 9 0 */
+    [0x28] = 0x5A, [0x29] = 0x76, [0x2A] = 0x66, [0x2B] = 0x0D, /* Ret Esc BS Tab */
+    [0x2C] = 0x29, [0x2D] = 0x4E, [0x2E] = 0x55, [0x2F] = 0x54, /* Spc - = [ */
+    [0x30] = 0x5B, [0x31] = 0x5D, [0x33] = 0x4C, [0x34] = 0x52, /* ] \ ; ' */
+    [0x35] = 0x0E, [0x36] = 0x41, [0x37] = 0x49, [0x38] = 0x4A, /* ` , . / */
+    [0x39] = 0x58,                                              /* Caps */
+    [0x3A] = 0x05, [0x3B] = 0x06, [0x3C] = 0x04, [0x3D] = 0x0C, /* F1-F4 */
+    [0x3E] = 0x03, [0x3F] = 0x0B, [0x40] = 0x83, [0x41] = 0x0A, /* F5-F8 */
+    [0x42] = 0x01, [0x43] = 0x09, [0x44] = 0x78, [0x45] = 0x07, /* F9-F12 */
+};
+
 static void hid_key(uint8_t usage, bool pressed)
 {
+    if (s_is_rpc) {
+        if (usage == 0xE0) { riscpc_ps2_key(&s_rpc, 0x14, false, pressed); return; }
+        if (usage == 0xE1) { riscpc_ps2_key(&s_rpc, 0x12, false, pressed); return; }
+        if (usage == 0xE2) { riscpc_ps2_key(&s_rpc, 0x11, false, pressed); return; }
+        if (usage == 0xE4) { riscpc_ps2_key(&s_rpc, 0x14, true,  pressed); return; }
+        if (usage == 0xE5) { riscpc_ps2_key(&s_rpc, 0x59, false, pressed); return; }
+        if (usage == 0xE6) { riscpc_ps2_key(&s_rpc, 0x11, true,  pressed); return; }
+        if (usage == 0x4F) { riscpc_ps2_key(&s_rpc, 0x74, true,  pressed); return; }
+        if (usage == 0x50) { riscpc_ps2_key(&s_rpc, 0x6B, true,  pressed); return; }
+        if (usage == 0x51) { riscpc_ps2_key(&s_rpc, 0x72, true,  pressed); return; }
+        if (usage == 0x52) { riscpc_ps2_key(&s_rpc, 0x75, true,  pressed); return; }
+        if (usage == 0x4C) { riscpc_ps2_key(&s_rpc, 0x71, true,  pressed); return; }
+        if (usage < sizeof(usage_to_ps2) && usage_to_ps2[usage]) {
+            riscpc_ps2_key(&s_rpc, usage_to_ps2[usage], false, pressed);
+        }
+        return;
+    }
     for (int b = 0; b < 6; b++) {
         if (usage == pad_usage[b]) {
             s_pad_kbd = pressed ? s_pad_kbd | (uint8_t)(1u << b) : s_pad_kbd & (uint8_t)~(1u << b);
@@ -456,6 +559,10 @@ static uint8_t arc_buttons(uint8_t hid)
 
 static void hid_mouse(int dx, int dy, uint8_t buttons)
 {
+    if (s_is_rpc) {
+        riscpc_mouse(&s_rpc, dx, dy, arc_buttons(buttons));
+        return;
+    }
     arc_mouse(dx, dy);
     arc_mouse_buttons(arc_buttons(buttons));
 }
@@ -491,13 +598,18 @@ enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_CPU, CHOICE_NET, CHOICE_ME
  * 1991, 1992, 1992; settings.model keeps arc_model_t)
  */
 static const char *const model_names[] = { "A440\nARM2, 8 MHz", "A540\nARM3, 26 MHz", "A5000\nARM3, 25 MHz",
-                                           "A3010\nARM250, joysticks", "A3020 / A4000\nARM250, IDE", "" };
+                                           "A3010\nARM250, joysticks", "A3020 / A4000\nARM250, IDE",
+                                           "RiscPC 600\nARM610, VIDC20", "" };
 static const arc_model_t model_order[] = { ARC_MODEL_A440, ARC_MODEL_A540, ARC_MODEL_A5000, ARC_MODEL_A3010,
-                                           ARC_MODEL_A3020 };
+                                           ARC_MODEL_A3020, ARC_MODEL_RISCPC };
 static const char *const cpu_names_a440[] = { "ARM2\n8 MHz", "ARM3\n25 MHz (an upgrade)", "" };
 static const char *const cpu_names_a3020[] = { "ARM250\n12 MHz", "" };
 static const char *const cpu_names_a5000[] = { "ARM3\n25 MHz, its cache", "" };
 static const char *const cpu_names_a540[] = { "ARM3\n26 MHz, its cache", "" };
+static const char *const cpu_names_rpc[] = { "ARM610\n30 MHz, MMU", "" };
+static const char *const os_names_rpc[] = { "RISC OS 3.50\nRiscPC", "" };
+static const char *const ram_names_rpc[] = { "16 MB\n+ 2 MB VRAM", "" };
+static const uint16_t ram_sizes_rpc[] = { 16384 };
 
 /* The System row: the OS on the first line, on the second the version the
  * data folder has (rom_store_version(): the newest there), or "no ROM"
@@ -598,6 +710,10 @@ static void os_set(int i)
 
 static const uint16_t *ram_sizes(int *n)
 {
+    if (settings.model == ARC_MODEL_RISCPC) {
+        *n = 1;
+        return ram_sizes_rpc;
+    }
     if (settings.model == ARC_MODEL_A540) {
         *n = 3;
         return ram_sizes_a540;
@@ -692,15 +808,16 @@ static const emu_choice_t choices[CHOICES] = {
 static const char *const *choice_names(int i)
 {
     if (i == CHOICE_CPU) {
-        return settings.model == ARC_MODEL_A5000 ? cpu_names_a5000 : settings.model == ARC_MODEL_A540 ? cpu_names_a540 :
-               settings.model == ARC_MODEL_A440 ? cpu_names_a440 : cpu_names_a3020;
+        return settings.model == ARC_MODEL_RISCPC ? cpu_names_rpc : settings.model == ARC_MODEL_A5000 ? cpu_names_a5000 :
+               settings.model == ARC_MODEL_A540 ? cpu_names_a540 : settings.model == ARC_MODEL_A440 ? cpu_names_a440 : cpu_names_a3020;
     }
     if (i == CHOICE_OS) {
-        return os_row(a3020());
+        return settings.model == ARC_MODEL_RISCPC ? os_names_rpc : os_row(a3020());
     }
     if (i == CHOICE_MEMORY) {
-        return settings.model == ARC_MODEL_A3010 ? ram_names_a3010 : settings.model == ARC_MODEL_A540 ? ram_names_a540 :
-               settings.model == ARC_MODEL_A5000 ? ram_names_a5000 : a3020() ? ram_names_a3020 : ram_names_a440;
+        return settings.model == ARC_MODEL_RISCPC ? ram_names_rpc : settings.model == ARC_MODEL_A3010 ? ram_names_a3010 :
+               settings.model == ARC_MODEL_A540 ? ram_names_a540 : settings.model == ARC_MODEL_A5000 ? ram_names_a5000 :
+               a3020() ? ram_names_a3020 : ram_names_a440;
     }
     return NULL;
 }
@@ -1138,8 +1255,12 @@ static void run_frame(void)
     uint32_t id = s_cycles.id, hz = s_cycles.cpu_hz;
     emu_mutex_unlock(&s_cycles_lock);
     if (!measure) {
-        arc_run_frame();
-        net_poll();
+        if (s_is_rpc) {
+            riscpc_run_frame(&s_rpc);
+        } else {
+            arc_run_frame();
+            net_poll();
+        }
         return;
     }
     uint64_t start = now_ns();
@@ -1210,6 +1331,14 @@ static void cycle_command(const char *arg)
 
 static void console_info(char *buf, size_t len)
 {
+    if (s_is_rpc) {
+        int w, h, bpp;
+        riscpc_screen_mode(&s_rpc, &w, &h, &bpp);
+        snprintf(buf, len, "frames %lu PC &%08lX CPSR &%08lX CP15 &%04lX screen %dx%d %d bpp",
+                 (unsigned long)s_rpc.frames, (unsigned long)s_rpc.cpu.r[15],
+                 (unsigned long)s_rpc.cpu.cpsr, (unsigned long)s_rpc.cpu.cp15_ctrl, w, h, bpp);
+        return;
+    }
     arc_status_t s;
     arc_get_status(&s);
     static const char *const modes[4] = { "USR", "FIQ", "IRQ", "SVC" };
@@ -1310,11 +1439,11 @@ static const emu_machine_t machine = {
     .scale = EMU_SCALE_SMOOTH,
     .reserve_memory = reserve_memory,
     .start = start,
-    .reset = arc_reset,
+    .reset = on_reset,
     .run_frame = run_frame,
     .screen_mode = screen_mode,
-    .screen_signature = arc_screen_signature,
-    .render_line = arc_render_line_rgb565,
+    .screen_signature = screen_signature,
+    .render_line = render_line,
     .audio_hz = ARC_AUDIO_HZ,
     .audio_enable = arc_audio_enable,
     .audio_render = arc_audio_render,
