@@ -11,6 +11,7 @@ typedef struct {
     uint16_t ram_kb;        /* 512 KB to 16 MB (settings_min_kb() to settings_max_kb()) */
     uint8_t arm3;           /* the A440 with an ARM3 at 25 MHz (an upgrade's) */
     uint8_t menu_middle;    /* the mouse's Menu button: 0 the right one, 1 the middle one */
+    uint8_t net;            /* Ethernet podule (EtherLan 500 / EtherH in slot 1, usernet): 0 off, 1 on */
 } settings_t;
 
 extern settings_t settings;

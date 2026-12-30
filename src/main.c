@@ -20,6 +20,7 @@
 #include "emu/emu.h"
 #include "arc.h"
 #include "arm2.h"
+#include "usernet.h"
 #include "rom_store.h"
 #include "settings.h"
 
@@ -30,6 +31,11 @@ static uint8_t *s_rom_copy;
 static const char *s_rom_name;
 static uint8_t s_scsi_rom[65536];       /* the A540's SCSI card's ROM */
 static const char *s_scsi_name;
+static uint8_t s_eth_rom[65536];        /* optional EtherH podule ROM in slot 1 */
+static const char *s_eth_name;
+static usernet_t *s_net;
+static usernet_config_t s_net_cfg;
+static const uint8_t s_net_mac[6] = { 0x52, 0x54, 0x00, 0x12, 0x34, 0x56 };
 static uint8_t s_cmos[ARC_CMOS_SIZE];
 static int s_cmos_model = -1, s_cmos_os = -1;   /* whose CMOS RAM s_cmos holds */
 static volatile bool s_cmos_dirty;
@@ -108,8 +114,67 @@ static void flush(void *arg)
     arc_scsi_flush();
 }
 
+static void net_send(const uint8_t *frame, int len)
+{
+    if (s_net) {
+        usernet_from_guest(s_net, frame, len);
+    }
+}
+
+static void net_log(void *ctx, const char *text)
+{
+    (void)ctx;
+    EMU_LOGW(TAG, "%s", text);
+}
+
+static void net_stop(void)
+{
+    usernet_free(s_net);
+    s_net = NULL;
+}
+
+static void net_start(void)
+{
+    net_stop();
+    usernet_config_t nc = { .loopback_only = true, .log = net_log };
+    const char *spec = getenv("SDLARC_FORWARDS");
+    for (const char *p = spec; p && *p && nc.nfwd < USERNET_FORWARDS;) {
+        unsigned h, g;
+        if (sscanf(p, "%u:%u", &h, &g) == 2 && h && h < 65536 && g && g < 65536) {
+            nc.fwd[nc.nfwd].host_port = (uint16_t)h;
+            nc.fwd[nc.nfwd++].guest_port = (uint16_t)g;
+        } else {
+            EMU_LOGW(TAG, "SDLARC_FORWARDS: %s: not <port>:<guest port>[,...]", p);
+            break;
+        }
+        p = strchr(p, ',');
+        p = p ? p + 1 : NULL;
+    }
+    s_net_cfg = nc;
+    s_net = usernet_new(&nc);
+    if (!s_net) {
+        EMU_LOGW(TAG, "no network: usernet couldn't start");
+    }
+}
+
+static void net_poll(void)
+{
+    if (!s_net) {
+        return;
+    }
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    usernet_poll(s_net, (uint32_t)((uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u));
+    const uint8_t *f;
+    int n;
+    while ((n = usernet_peek(s_net, &f)) > 0 && arc_net_receive(f, n)) {
+        usernet_pop(s_net);
+    }
+}
+
 static void shutdown(void)
 {
+    net_stop();
     save_cmos();
     arc_floppy_flush();
     arc_hd_flush();
@@ -175,6 +240,25 @@ static bool start(void)
         s_cfg.scsi_rom = s_scsi_rom;
         s_cfg.scsi_rom_size = scsi_size;
     }
+    /* Ethernet podule (i-cubed EtherLan 500 / EtherH) in podule slot 1 */
+    uint32_t eth_size = 0;
+    s_eth_name = NULL;
+    s_cfg.eth_rom = NULL;
+    s_cfg.eth_rom_size = 0;
+    s_cfg.net_send = NULL;
+    if (settings.net) {
+        net_start();
+        if (s_net) {
+            s_cfg.net_send = net_send;
+            memcpy(s_cfg.net_mac, s_net_mac, 6);
+            if (rom_store_eth_card(s_eth_rom, &eth_size, &s_eth_name)) {
+                s_cfg.eth_rom = s_eth_rom;
+                s_cfg.eth_rom_size = eth_size;
+            }
+        }
+    } else {
+        net_stop();
+    }
     /* the year for RISC OS's own two bytes, once the clock was set */
     time_t now = time(NULL);
     struct tm tm;
@@ -191,6 +275,11 @@ static bool start(void)
              (unsigned)settings.ram_kb);
     if (s_scsi_name) {
         EMU_LOGI(TAG, "podule 0: %s", s_scsi_name);
+    }
+    if (arc_net_fitted()) {
+        EMU_LOGI(TAG, "podule 1: %s (usernet, MAC %02x:%02x:%02x:%02x:%02x:%02x)",
+                 s_eth_name ? s_eth_name : "EtherLan 500 (built-in header)",
+                 s_net_mac[0], s_net_mac[1], s_net_mac[2], s_net_mac[3], s_net_mac[4], s_net_mac[5]);
     }
     return true;
 }
@@ -396,7 +485,7 @@ static void touchpad(int dx, int dy, uint8_t buttons)
 
 /* ---- Setup screen choices ---- */
 
-enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_CPU, CHOICE_MENU, CHOICES };
+enum { CHOICE_MODEL, CHOICE_OS, CHOICE_MEMORY, CHOICE_CPU, CHOICE_NET, CHOICE_MENU, CHOICES };
 
 /* The Model row's buttons in the order the machines came out (1987, 1990,
  * 1991, 1992, 1992; settings.model keeps arc_model_t)
@@ -440,6 +529,7 @@ static const char *const ram_names_a3010[] = { "1 MB", "2 MB", "4 MB", "" };
 static const uint16_t ram_sizes_a3020[] = { 2048, 4096 };
 static const char *const ram_names_a3020[] = { "2 MB", "4 MB", "" };
 static const char *const menu_names[] = { "Right", "Middle", "" };
+static const char *const net_names[] = { "Off", "EtherLan 500\nPodule 1 (usernet)", "" };
 
 /* All but the A440 and A540: RISC OS 3 */
 static bool a3020(void)
@@ -563,6 +653,19 @@ static void cpu_set(int i)
     }
 }
 
+static int net_get(void)
+{
+    return settings.net;
+}
+
+static void net_set(int i)
+{
+    if (i == 0 || i == 1) {
+        settings.net = (uint8_t)i;
+        settings_save();
+    }
+}
+
 static int menu_get(void)
 {
     return settings.menu_middle;
@@ -581,6 +684,7 @@ static const emu_choice_t choices[CHOICES] = {
     { "System", os_names, os_get, os_set, false },
     { "Memory", ram_names_a440, ram_get, ram_set, false },
     { "CPU", cpu_names_a440, cpu_get, cpu_set, false },
+    { "Network", net_names, net_get, net_set, false },
     { "Menu button", menu_names, menu_get, menu_set, true },
 };
 
@@ -933,6 +1037,24 @@ static void status_rows(emu_json_t *j)
                                                                   "or aka31.rom, in the data folder)")
                                            : "The WD1772: two drives (ADFS D and E 800 KB, L 640 KB, DOS 720 KB); no "
                                              "hard disc");
+
+    if (arc_net_fitted() && s_net) {
+        usernet_stats_t ns;
+        uint32_t sent = 0, recvd = 0;
+        usernet_stats(s_net, &ns);
+        arc_net_counts(&sent, &recvd);
+        snprintf(text, sizeof(text), "%s in podule 1 (usernet): guest %u.%u.%u.%u%s, gateway %u.%u.%u.2, DNS "
+                 "%u.%u.%u.3; %u sent, %u received; %u TCP, %u UDP",
+                 s_eth_name ? s_eth_name : "EtherLan 500",
+                 (ns.guest_ip >> 24) & 255, (ns.guest_ip >> 16) & 255, (ns.guest_ip >> 8) & 255, ns.guest_ip & 255,
+                 ns.guest_seen ? "" : " (waiting)",
+                 (ns.net >> 24) & 255, (ns.net >> 16) & 255, (ns.net >> 8) & 255,
+                 (ns.net >> 24) & 255, (ns.net >> 16) & 255, (ns.net >> 8) & 255,
+                 (unsigned)sent, (unsigned)recvd, (unsigned)ns.tcp_open, (unsigned)ns.udp_open);
+        emu_json_row(j, "Network", text);
+    } else {
+        emu_json_row(j, "Network", settings.net ? "On, but usernet couldn't start (see log)" : "Off");
+    }
 }
 
 static void status(emu_json_t *j, int section)
@@ -1017,10 +1139,12 @@ static void run_frame(void)
     emu_mutex_unlock(&s_cycles_lock);
     if (!measure) {
         arc_run_frame();
+        net_poll();
         return;
     }
     uint64_t start = now_ns();
     arc_run_frame();
+    net_poll();
     uint64_t elapsed = now_ns() - start;
     uint32_t cycles = (uint32_t)elapsed;
     uint64_t wall_us = elapsed / 1000;

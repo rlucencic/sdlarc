@@ -185,6 +185,45 @@ bool rom_store_scsi_card(uint8_t *buf, uint32_t *size, const char **name)
     return ok;
 }
 
+bool rom_store_eth_card(uint8_t *buf, uint32_t *size, const char **name)
+{
+    static char s_eth[48];
+    DIR *dir = opendir(emu_rom_dir());
+    if (dir == NULL) {
+        return false;
+    }
+    struct dirent *e;
+    while ((e = readdir(dir)) != NULL) {
+        char p[1500];
+        struct stat st;
+        snprintf(p, sizeof(p), "%s/%s", emu_rom_dir(), e->d_name);
+        if (e->d_name[0] == '.' || stat(p, &st) != 0 || st.st_size < 4096 || st.st_size > 65536 ||
+            (st.st_size & (st.st_size - 1)) != 0) {
+            continue;
+        }
+        FILE *f = fopen(p, "rb");
+        if (f == NULL) {
+            continue;
+        }
+        uint32_t n = (uint32_t)st.st_size;
+        bool ok = fread(buf, 1, n, f) == n && buf[0] == 0x00 && buf[5] == 0x46 && buf[6] == 0x00;
+        uint16_t prod = ok ? (uint16_t)(buf[3] | ((uint16_t)buf[4] << 8)) : 0;
+        ok = ok && (prod == 0x00D4 || prod == 0x00EC || prod == 0x011C);
+        fclose(f);
+        if (ok) {
+            closedir(dir);
+            snprintf(s_eth, sizeof(s_eth), "i-cubed EtherLan %s",
+                     prod == 0x00D4 ? "500" : prod == 0x00EC ? "600" : "500/600");
+            EMU_LOGI(TAG, "Ethernet podule ROM from %s", p);
+            *size = n;
+            *name = s_eth;
+            return true;
+        }
+    }
+    closedir(dir);
+    return false;
+}
+
 const char *rom_store_source(void)
 {
     return "the data folder";

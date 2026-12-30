@@ -40,7 +40,7 @@ target_compile_definitions(sdlarc PRIVATE ARM2_ARM3)
 # Acorn's SCSI expansion card in podule slot 0 (the A540's hard disc; the
 # boards' build has no podules): esp32emu's WD33C93A and SCSI disc
 target_compile_definitions(sdlarc PRIVATE ARC_PODULES)
-sdlemu_add_cores(sdlarc arm2 diskspace scsi wd33c93)
+sdlemu_add_cores(sdlarc arm2 diskspace scsi wd33c93 usernet)
 find_package(ZLIB)
 if(ZLIB_FOUND)
     target_compile_definitions(sdlarc PRIVATE ARC_HAS_ZLIB)

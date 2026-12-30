@@ -16,6 +16,7 @@ void settings_load(void)
     settings.ram_kb = 4096;
     settings.menu_middle = 0;
     settings.arm3 = 0;
+    settings.net = 1;
 
     nvs_handle_t h;
     if (nvs_open(NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
@@ -38,6 +39,9 @@ void settings_load(void)
     }
     if (nvs_get_u8(h, "arm3", &u8) == ESP_OK && u8 <= 1) {
         settings.arm3 = u8;
+    }
+    if (nvs_get_u8(h, "net", &u8) == ESP_OK && u8 <= 1) {
+        settings.net = u8;
     }
     nvs_close(h);
     if (settings_riscos3_only(settings.model)) {
@@ -78,6 +82,7 @@ void settings_save(void)
     nvs_set_u16(h, "ram_kb", settings.ram_kb);
     nvs_set_u8(h, "menu", settings.menu_middle);
     nvs_set_u8(h, "arm3", settings.arm3);
+    nvs_set_u8(h, "net", settings.net);
     nvs_commit(h);
     nvs_close(h);
 }

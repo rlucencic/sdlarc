@@ -71,5 +71,5 @@ call), up to 16 MB.
 ## Roadmap (2026-12-30)
 
 - [x] Add `.apd` / `.jfd` / `.hfe` copy-protected disc image support. (Done 2026-12-30: `.hfe` v1/v3, `.apd` `"APDX0001"`, and `.jfd` `"JFDI"` parsers with optional zlib gzip inflation and MFM bitstream sector decoding in `esp32arc/floppy.c`; accepted in `sdlarc`.)
-- [ ] Add Ethernet podule backed by `usernet`.
+- [x] Add Ethernet podule backed by `usernet`. (Done 2026-12-30: i-cubed EtherLan 500 / EtherH DP8390/NS8390 Ethernet podule in podule slot 1 with 32 KB packet RAM, built-in Acorn Expansion Card header + optional EtherH ROM loader, backplane IRQ routing, and `usernet` NAT in `esp32arc/scsicard.c` and `sdlarc`.)
 - [ ] Explore RiscPC (ARM610/710 + VIDC20) support.

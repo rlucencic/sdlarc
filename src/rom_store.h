@@ -25,6 +25,11 @@ const char *rom_store_version(arc_os_t os);
  */
 bool rom_store_scsi_card(uint8_t *buf, uint32_t *size, const char **name);
 
+/* Optional i-cubed EtherH (EtherLan 500/600) podule ROM (up to 64 KB) from
+ * roms/ by its expansion card header (manufacturer 0x0046, product 0x00D4,
+ * 0x00EC, or 0x011C) */
+bool rom_store_eth_card(uint8_t *buf, uint32_t *size, const char **name);
+
 /* Where the last one loaded came from: on the Pi always "the data folder"
  * (the boards: "the flash" or "the SD card")
  */
