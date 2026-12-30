@@ -229,15 +229,22 @@ const char *rom_store_source(void)
     return "the data folder";
 }
 
-bool rom_store_load_riscpc(uint8_t *buf, uint32_t *size, const char **name)
+bool rom_store_load_riscpc(int pref, uint8_t *buf, uint32_t *size, const char **name)
 {
     static const struct { const char *file; uint32_t bytes; const char *label; } candidates[] = {
-        { "riscos350.rom", 2 * 1024 * 1024, "RISC OS 3.50 (RiscPC)" },
-        { "riscos360.rom", 4 * 1024 * 1024, "RISC OS 3.60 (RiscPC)" },
-        { "riscos370.rom", 4 * 1024 * 1024, "RISC OS 3.70 (RiscPC)" },
-        { "riscos371.rom", 4 * 1024 * 1024, "RISC OS 3.71 (RiscPC)" },
+        { "riscos350.rom", 2 * 1024 * 1024, "RISC OS 3.50 (RiscPC 600)" },
+        { "riscos360.rom", 4 * 1024 * 1024, "RISC OS 3.60 (RiscPC 700)" },
+        { "riscos371.rom", 4 * 1024 * 1024, "RISC OS 3.71 (RiscPC 700)" },
+        { "riscos370.rom", 4 * 1024 * 1024, "RISC OS 3.70 (RiscPC 700)" },
     };
-    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+    static const int orders[3][4] = {
+        { 0, 1, 2, 3 }, /* RISC OS 3.50 */
+        { 1, 2, 3, 0 }, /* RISC OS 3.60 */
+        { 2, 3, 1, 0 }, /* RISC OS 3.71 */
+    };
+    const int *ord = orders[(unsigned)pref < 3 ? pref : 0];
+    for (int k = 0; k < 4; k++) {
+        int i = ord[k];
         char path[1500];
         snprintf(path, sizeof(path), "%s/%s", emu_rom_dir(), candidates[i].file);
         FILE *f = fopen(path, "rb");

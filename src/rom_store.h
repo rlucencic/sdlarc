@@ -31,7 +31,7 @@ bool rom_store_scsi_card(uint8_t *buf, uint32_t *size, const char **name);
 bool rom_store_eth_card(uint8_t *buf, uint32_t *size, const char **name);
 
 /* Load a RiscPC ROM (RISC OS 3.50 2 MB, or 3.60/3.70 4 MB) into buf (4 MB) */
-bool rom_store_load_riscpc(uint8_t *buf, uint32_t *size, const char **name);
+bool rom_store_load_riscpc(int pref, uint8_t *buf, uint32_t *size, const char **name);
 
 /* Where the last one loaded came from: on the Pi always "the data folder"
  * (the boards: "the flash" or "the SD card")

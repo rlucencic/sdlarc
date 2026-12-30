@@ -220,9 +220,9 @@ static bool start(void)
         return false;
     }
     if (settings.model == ARC_MODEL_RISCPC) {
-        if (!s_rpc_rom || !s_rpc_vram || !rom_store_load_riscpc(s_rpc_rom, &rom_size, &s_rom_name)) {
+        if (!s_rpc_rom || !s_rpc_vram || !rom_store_load_riscpc(settings.os, s_rpc_rom, &rom_size, &s_rom_name)) {
             static char text[1400];
-            snprintf(text, sizeof(text), "No RiscPC ROM: copy riscos350.rom (2 MB) into %s.", emu_rom_dir());
+            snprintf(text, sizeof(text), "No RiscPC ROM: copy riscos350.rom, riscos360.rom or riscos371.rom into %s.", emu_rom_dir());
             emu_set_message(text);
             return false;
         }
@@ -241,7 +241,7 @@ static bool start(void)
         };
         riscpc_init(&s_rpc, &rcfg);
         s_is_rpc = true;
-        EMU_LOGI(TAG, "RiscPC 600, %s, 16 MB DRAM + 2 MB VRAM", s_rom_name);
+        EMU_LOGI(TAG, "%s, 16 MB DRAM + 2 MB VRAM", s_rom_name);
         return true;
     }
     s_is_rpc = false;
@@ -607,7 +607,7 @@ static const char *const cpu_names_a3020[] = { "ARM250\n12 MHz", "" };
 static const char *const cpu_names_a5000[] = { "ARM3\n25 MHz, its cache", "" };
 static const char *const cpu_names_a540[] = { "ARM3\n26 MHz, its cache", "" };
 static const char *const cpu_names_rpc[] = { "ARM610\n30 MHz, MMU", "" };
-static const char *const os_names_rpc[] = { "RISC OS 3.50\nRiscPC", "" };
+static const char *const os_names_rpc[] = { "RISC OS 3.50\nARM610", "RISC OS 3.60\nARM710", "RISC OS 3.71\nARM710", "" };
 static const char *const ram_names_rpc[] = { "16 MB\n+ 2 MB VRAM", "" };
 static const uint16_t ram_sizes_rpc[] = { 16384 };
 
@@ -679,6 +679,9 @@ static void model_set(int i)
 
 static int os_get(void)
 {
+    if (settings.model == ARC_MODEL_RISCPC) {
+        return settings.os <= 2 ? settings.os : 0;
+    }
     return a3020() ? 0 : settings.os;
 }
 
@@ -697,7 +700,11 @@ static bool os_takes_memcs(int os)
 
 static void os_set(int i)
 {
-    if (a3020()) {
+    if (settings.model == ARC_MODEL_RISCPC) {
+        if (i >= 0 && i <= 2) {
+            settings.os = i;
+        }
+    } else if (a3020()) {
         settings.os = ARC_OS_RISCOS3;
     } else if (i >= ARC_OS_ARTHUR && i <= ARC_OS_RISCOS3) {
         settings.os = i;
@@ -1432,6 +1439,22 @@ static bool console_command(const char *line)
 
 /* ---- The machine ---- */
 
+static int audio_render(int16_t *dst, int frames)
+{
+    if (!s_is_rpc) {
+        return arc_audio_render(dst, frames);
+    }
+    return riscpc_audio_read(&s_rpc, dst, frames);
+}
+
+static int audio_pending(void)
+{
+    if (!s_is_rpc) {
+        return arc_audio_pending();
+    }
+    return (int)((s_rpc.audio_head - s_rpc.audio_tail) & 4095u);
+}
+
 static const emu_machine_t machine = {
     .name = "Acorn Archimedes",
     .short_name = "Archimedes",
@@ -1446,8 +1469,8 @@ static const emu_machine_t machine = {
     .render_line = render_line,
     .audio_hz = ARC_AUDIO_HZ,
     .audio_enable = arc_audio_enable,
-    .audio_render = arc_audio_render,
-    .audio_pending = arc_audio_pending,
+    .audio_render = audio_render,
+    .audio_pending = audio_pending,
     .hid_key = hid_key,
     .hid_mouse = hid_mouse,
     .touchpad = touchpad,
