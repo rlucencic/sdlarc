@@ -67,3 +67,9 @@ call), up to 16 MB.
      Dhrystone ratios now match real `!SICK` closely (A440+ARM3 3.58× vs real
      3.66×, A540 4.60× vs real 4.60×). All 6 Archimedes smoke tests (`arc`,
      `a5000`, `a540` with CDFS, `a3020`, `arthur`, `a3010`) pass on Pi 5.
+
+## Roadmap (2026-12-30)
+
+- [ ] Add `.apd` / `.jfd` / `.hfe` copy-protected disc image support.
+- [ ] Add Ethernet podule backed by `usernet`.
+- [ ] Explore RiscPC (ARM610/710 + VIDC20) support.
