@@ -1366,6 +1366,63 @@ static void console_info(char *buf, size_t len)
  *                      4 the A540 (4096, 8192, 16384: above 4096 RISC OS 3, or
  *                      2.01 and up)
  */
+static void rpc_type_text(const char *text)
+{
+    for (; *text; text++) {
+        unsigned char c = (unsigned char)*text;
+        uint8_t usage = 0;
+        bool shift = false;
+        if (c >= 'a' && c <= 'z') usage = (uint8_t)(0x04 + (c - 'a'));
+        else if (c >= 'A' && c <= 'Z') { usage = (uint8_t)(0x04 + (c - 'A')); shift = true; }
+        else if (c >= '1' && c <= '9') usage = (uint8_t)(0x1E + (c - '1'));
+        else if (c == '0') usage = 0x27;
+        else {
+            switch (c) {
+            case '\r': case '\n': usage = 0x28; break;
+            case 0x1B: usage = 0x29; break;
+            case '\b': usage = 0x2A; break;
+            case '\t': usage = 0x2B; break;
+            case ' ':  usage = 0x2C; break;
+            case '-':  usage = 0x2D; break;
+            case '=':  usage = 0x2E; break;
+            case '[':  usage = 0x2F; break;
+            case ']':  usage = 0x30; break;
+            case '\\': usage = 0x31; break;
+            case ';':  usage = 0x33; break;
+            case '\'': usage = 0x34; break;
+            case '`':  usage = 0x35; break;
+            case ',':  usage = 0x36; break;
+            case '.':  usage = 0x37; break;
+            case '/':  usage = 0x38; break;
+            case '!':  usage = 0x1E; shift = true; break;
+            case '"':  usage = 0x1F; shift = true; break; /* UK layout */
+            case '$':  usage = 0x21; shift = true; break;
+            case '%':  usage = 0x22; shift = true; break;
+            case '^':  usage = 0x23; shift = true; break;
+            case '&':  usage = 0x24; shift = true; break;
+            case '*':  usage = 0x25; shift = true; break;
+            case '(':  usage = 0x26; shift = true; break;
+            case ')':  usage = 0x27; shift = true; break;
+            case '_':  usage = 0x2D; shift = true; break;
+            case '+':  usage = 0x2E; shift = true; break;
+            case ':':  usage = 0x33; shift = true; break;
+            case '@':  usage = 0x34; shift = true; break; /* UK layout */
+            case '<':  usage = 0x36; shift = true; break;
+            case '>':  usage = 0x37; shift = true; break;
+            case '?':  usage = 0x38; shift = true; break;
+            default: break;
+            }
+        }
+        if (!usage) continue;
+        if (shift) { hid_key(0xE1, true); usleep(50000); }
+        hid_key(usage, true);
+        usleep(50000);
+        hid_key(usage, false);
+        usleep(50000);
+        if (shift) { hid_key(0xE1, false); usleep(50000); }
+    }
+}
+
 static bool console_command(const char *line)
 {
     switch (line[0]) {
@@ -1374,23 +1431,34 @@ static bool console_command(const char *line)
         return true;
     case 'k': {
         unsigned code = strtoul(line + 1, NULL, 16);
-        arc_key(code, true);
-        usleep((80) * 1000);
-        arc_key(code, false);
+        if (s_is_rpc) {
+            hid_key((uint8_t)code, true);
+            usleep((80) * 1000);
+            hid_key((uint8_t)code, false);
+        } else {
+            arc_key(code, true);
+            usleep((80) * 1000);
+            arc_key(code, false);
+        }
         return true;
     }
     case 'K': {
         unsigned code = 0, down = 0;
         if (sscanf(line + 1, "%x %u", &code, &down) == 2) {
-            arc_key(code, down);
+            if (s_is_rpc) hid_key((uint8_t)code, down != 0);
+            else arc_key(code, down);
         }
         return true;
     }
     case 'm': {
         int dx = 0, dy = 0, buttons = 0;
         sscanf(line + 1, "%d %d %d", &dx, &dy, &buttons);
-        arc_mouse(dx, dy);
-        arc_mouse_buttons(buttons);
+        if (s_is_rpc) {
+            riscpc_mouse(&s_rpc, dx, dy, (uint8_t)buttons);
+        } else {
+            arc_mouse(dx, dy);
+            arc_mouse_buttons(buttons);
+        }
         return true;
     }
     case 'P': {
@@ -1415,7 +1483,8 @@ static bool console_command(const char *line)
             }
         }
         text[n] = 0;
-        arc_type(text);
+        if (s_is_rpc) rpc_type_text(text);
+        else arc_type(text);
         return true;
     }
     case 'R': {
