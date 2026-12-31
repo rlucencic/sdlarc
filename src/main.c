@@ -1407,6 +1407,8 @@ static void rpc_type_text(const char *text)
             case '+':  usage = 0x2E; shift = true; break;
             case ':':  usage = 0x33; shift = true; break;
             case '@':  usage = 0x34; shift = true; break; /* UK layout */
+            case '#':  usage = 0x31; break; /* UK hash */
+            case '~':  usage = 0x31; shift = true; break;
             case '<':  usage = 0x36; shift = true; break;
             case '>':  usage = 0x37; shift = true; break;
             case '?':  usage = 0x38; shift = true; break;
@@ -1414,12 +1416,12 @@ static void rpc_type_text(const char *text)
             }
         }
         if (!usage) continue;
-        if (shift) { hid_key(0xE1, true); usleep(50000); }
+        if (shift) { hid_key(0xE1, true); usleep(30000); }
         hid_key(usage, true);
-        usleep(50000);
+        usleep(30000);
         hid_key(usage, false);
-        usleep(50000);
-        if (shift) { hid_key(0xE1, false); usleep(50000); }
+        usleep(30000);
+        if (shift) { hid_key(0xE1, false); usleep(30000); }
     }
 }
 
